@@ -29,6 +29,11 @@ import spacecolony.world.WorldGenerator;
  * seed replays the same game while different seeds exercise different parts of the game. Run it
  * with {@code ./gradlew continuousPlayTest} (add {@code --args="SEED 0.02 DIR 1500"} for a
  * fast shake-out).
+ *
+ * <p>Every style also chases the game's goals ({@link GoalCatalog}): it works on the open goals in its
+ * own preference order ({@link #goalOrder}), the first with something to do now getting the move, aiming colonizers at the bodies an expansion goal
+ * names, adding habitats for the population goals and ships for the fleet goal. Each goal reached is
+ * logged as a GOAL line, and the goals reached so far go on STATUS and on the line that ends a seed.
  */
 public class ContinuousPlayTester {
 
@@ -110,6 +115,7 @@ public class ContinuousPlayTester {
         World w = engine.world();
         long before = w.tick;
         String json0 = SaveFile.toJson(w);
+        Set<String> goalsBefore = new HashSet<>(w.goals.achieved);
         Plan plan = choose(w);
         int eventsBefore = w.recentEvents.size();
         List<Event> evBefore = new ArrayList<>(w.recentEvents);
@@ -120,6 +126,11 @@ public class ContinuousPlayTester {
         List<Event> fresh = newEvents(evBefore, w.recentEvents);
         String desc = plan == null ? "tick" : plan.desc;
         log("MOVE " + move + " tick " + before + "->" + w.tick + " " + desc);
+        for (Event e : fresh)
+            if (e.kind() == EventKind.GOAL_ACHIEVED)
+                log("GOAL seed=" + seed + " style=" + style + " tick=" + w.tick + " " + e.message()
+                    + " (" + w.goals.achieved.size() + "/" + GoalCatalog.all().size() + ")");
+        checkGoals(w, goalsBefore, fresh);
 
         if (w.tick != before + 1) violation("tick advanced " + before + "->" + w.tick);
         if (plan != null) {
@@ -133,7 +144,9 @@ public class ContinuousPlayTester {
         checkShadow(json0, plan, json1);
         checkPaint();
         if (move % 50 == 0) {
-            StringBuilder sb = new StringBuilder("STATUS move=" + move + " tick=" + w.tick + " ships=" + w.ships.size());
+            Goal next = currentGoal(w);
+            StringBuilder sb = new StringBuilder("STATUS move=" + move + " tick=" + w.tick + " ships=" + w.ships.size()
+                + " goals=" + goalSummary(w) + " chasing=" + (next == null ? "-" : next.id()));
             for (Site s : allSites(w))
                 sb.append(String.format(" | %s pop=%d/%d F=%.0f W=%.0f I=%.0f M=%.0f C=%.0f O=%.0f H2=%.0f SYN=%.0f b=%d", s.id, s.population, s.populationCap,
                     stock(s, Resource.FOOD), stock(s, Resource.WATER), stock(s, Resource.ICE), stock(s, Resource.METAL),
@@ -184,17 +197,20 @@ public class ContinuousPlayTester {
             Plan p = needs(w, s, s == hub);
             if (p != null) return p;
         }
-        // 3. Research.
+        // 3. Work toward the style's next open goal.
+        Plan gp = pursueGoal(w, hub, sites);
+        if (gp != null) return gp;
+        // 4. Research.
         if (w.tech.activeId == null) {
             for (Tech t : sortedTechs()) {
                 if (!w.tech.researched.contains(t.id()) && TechAvailability.prereqsMet(w.tech, t))
                     return plain(new QueueResearchCommand(t.id()), "research " + t.id());
             }
         }
-        // 4. Ships.
+        // 5. Ships.
         Plan sp = ships(w, hub, sites);
         if (sp != null) return sp;
-        // 5. Occasional exploration of the rest of the command set.
+        // 6. Occasional exploration of the rest of the command set.
         if (rng.nextDouble() < (style == Style.INDUSTRIALIST ? 0.4 : 0.06)) {
             Plan p = explore(w, sites);
             if (p != null) return p;
@@ -309,22 +325,36 @@ public class ContinuousPlayTester {
         }
         Site at = w.findSite(s.currentSiteId);
         if (at == null) return null;
-        Body target = null;
-        double best = Double.MAX_VALUE;
-        double[] here = OrbitalGeometry.bodyPosition(w, at.bodyId, w.tick);
-        for (Body b : w.bodies) {
-            if (!b.sites.isEmpty() || b.type == BodyType.GAS_GIANT) continue;
-            double[] p = OrbitalGeometry.bodyPosition(w, b.id, w.tick);
-            double d = Math.hypot(p[0] - here[0], p[1] - here[1]);
-            if (d < best) { best = d; target = b; }
-        }
-        if (target == null) return null;
         Map<Resource, Double> m = new EnumMap<>(Resource.class);
         put(m, at, Resource.METAL, 40);
         put(m, at, Resource.WATER, 20);
         put(m, at, Resource.FOOD, 30);
+        // An open expansion goal names the bodies to aim for: the nearest one the tank reaches.
+        Goal g = expansionGoal(w);
+        Body goalTarget = g == null ? null : nearest(w, at.bodyId, b -> isColonizable(b) && goalWants(g, b));
+        if (goalTarget != null && CommandPhase.fuelShortfall(w, s, goalTarget.id, m) == null)
+            return plain(DispatchShipCommand.toBody(s.id, goalTarget.id, m),
+                "send colonizer " + s.id + " to " + goalTarget.id + " for goal " + g.id() + " with " + m);
+        Body target = nearest(w, at.bodyId, ContinuousPlayTester::isColonizable);
+        if (target == null) return null;
         if (CommandPhase.fuelShortfall(w, s, target.id, m) != null) return null;
         return plain(DispatchShipCommand.toBody(s.id, target.id, m), "send colonizer " + s.id + " to " + target.id + " with " + m);
+    }
+
+    static boolean isColonizable(Body b) { return b.sites.isEmpty() && b.type != BodyType.GAS_GIANT; }
+
+    /** The body matching {@code want} closest to {@code fromBody} right now, or null. */
+    static Body nearest(World w, String fromBody, java.util.function.Predicate<Body> want) {
+        double[] here = OrbitalGeometry.bodyPosition(w, fromBody, w.tick);
+        Body target = null;
+        double best = Double.MAX_VALUE;
+        for (Body b : w.bodies) {
+            if (!want.test(b)) continue;
+            double[] p = OrbitalGeometry.bodyPosition(w, b.id, w.tick);
+            double d = Math.hypot(p[0] - here[0], p[1] - here[1]);
+            if (d < best) { best = d; target = b; }
+        }
+        return target;
     }
 
     static Plan explorer(World w, Ship s, List<Site> sites) {
@@ -417,6 +447,182 @@ public class ContinuousPlayTester {
                     s, Construction.demolishRefund(b), +1);
         }
         return explore(w, sites);
+    }
+
+    // ---------------------------------------------------------------- goals
+
+    /** The goals a style chases, most wanted first; goals left out are never chased on purpose. */
+    static List<String> goalOrder() {
+        return switch (style) {
+            // Catalog order: Mars, then grow it, then out to the belt and Jovian.
+            case BALANCED -> List.of("first-mars-colony", "self-sufficient-mars", "pop-1000", "belt-presence",
+                "fleet-10", "five-bodies", "jovian-presence", "pop-10000");
+            case EXPANDER -> List.of("first-mars-colony", "belt-presence", "five-bodies", "jovian-presence",
+                "fleet-10", "self-sufficient-mars", "pop-1000", "pop-10000");
+            // Builds no colonizers, so only the goals a single colony can reach.
+            case INDUSTRIALIST -> List.of("pop-1000", "fleet-10", "pop-10000");
+            // The goals that pay research first.
+            case SCIENTIST -> List.of("pop-1000", "belt-presence", "jovian-presence", "five-bodies",
+                "pop-10000", "first-mars-colony", "self-sufficient-mars", "fleet-10");
+            // Never builds farms or habitats: only goals ships alone can reach.
+            case NEGLECTFUL -> List.of("first-mars-colony", "belt-presence", "fleet-10");
+            case CHAOTIC -> GoalCatalog.all().stream().map(Goal::id).toList();
+        };
+    }
+
+    /** The first goal in the style's order that isn't achieved yet, or null when all are. */
+    static Goal currentGoal(World w) {
+        for (String id : goalOrder())
+            if (!w.goals.achieved.contains(id)) return GoalCatalog.get(id);
+        return null;
+    }
+
+    /** Whether founding a site on {@code b} counts toward expansion goal {@code g}. */
+    static boolean goalWants(Goal g, Body b) {
+        if (g == null) return false;
+        return switch (g.id()) {
+            case "first-mars-colony" -> b.id.equals("mars");
+            case "belt-presence" -> b.type == BodyType.ASTEROID;
+            case "jovian-presence" -> b.id.equals("jovian") || "jovian".equals(b.orbit.parentBodyId());
+            case "five-bodies" -> true;
+            default -> false;
+        };
+    }
+
+    static String goalSummary(World w) {
+        return w.goals.achieved.size() + "/" + GoalCatalog.all().size()
+            + (w.goals.achieved.isEmpty() ? "" : GoalCatalog.all().stream().map(Goal::id)
+                .filter(w.goals.achieved::contains).toList().toString().replace(" ", ""));
+    }
+
+    /** The open goals in the style's order. */
+    static List<Goal> openGoals(World w) {
+        List<Goal> out = new ArrayList<>();
+        for (String id : goalOrder()) if (!w.goals.achieved.contains(id)) out.add(GoalCatalog.get(id));
+        return out;
+    }
+
+    /** The first open expansion goal that still has a body left to settle for it, or null. */
+    static Goal expansionGoal(World w) {
+        for (Goal g : openGoals(w))
+            if (w.bodies.stream().anyMatch(b -> isColonizable(b) && goalWants(g, b))) return g;
+        return null;
+    }
+
+    /**
+     * A move toward the open goals, most wanted first: the first goal with something useful to do
+     * now gets the move, so a goal that is stuck (no slots, no fuel) doesn't stall the next one.
+     */
+    static Plan pursueGoal(World w, Site hub, List<Site> sites) {
+        // Chaotic play gets distracted half the time.
+        if (style == Style.CHAOTIC && rng.nextBoolean()) return null;
+        for (Goal g : openGoals(w)) {
+            Plan p = pursue(w, hub, sites, g);
+            if (p != null) return p;
+        }
+        return null;
+    }
+
+    static Plan pursue(World w, Site hub, List<Site> sites, Goal g) {
+        String why = "goal " + g.id();
+        switch (g.id()) {
+            case "first-mars-colony", "belt-presence", "jovian-presence", "five-bodies" -> {
+                // Colonizers already aim at the goal's bodies; make sure there is one to send.
+                if (style == Style.INDUSTRIALIST || expansionGoal(w) != g) return null;
+                boolean anyColonizer = w.ships.stream().anyMatch(s -> s.shipClass == ShipClass.COLONIZER);
+                if (!anyColonizer && hasYard(hub) && stock(hub, Resource.HYDROGEN) > 30) {
+                    Plan p = newShip(w, hub, ShipClass.COLONIZER);
+                    if (p != null) return withWhy(p, why);
+                }
+                // Get the colonizer built in the first place: a shipyard at the hub.
+                if (count(hub, BuildingType.SHIPYARD) == 0) {
+                    Plan p = build(hub, BuildingType.SHIPYARD, why + " needs a colonizer");
+                    if (p != null) return p;
+                }
+            }
+            case "self-sufficient-mars" -> {
+                for (Site s : sites) {
+                    if (!s.bodyId.equals("mars") || s.population <= 0) continue;
+                    if (s.productionRateCache.getOrDefault(Resource.FOOD, 0.0) > 0.0) continue;
+                    if (underway(s, BuildingType.FARM) > 0 || count(s, BuildingType.FARM) >= 4) continue;
+                    Plan p = build(s, BuildingType.FARM, why);
+                    if (p != null) return p;
+                }
+            }
+            case "pop-1000", "pop-10000" -> {
+                if (style == Style.NEGLECTFUL) return null;
+                // Room to grow, then the food to grow on, wherever the colony is nearly full.
+                for (Site s : sites) {
+                    if (s.population <= 0) continue;
+                    int free = Construction.SLOTS - s.buildings.size();
+                    if (free > 1 && s.population >= s.populationCap * 0.8 && underway(s, BuildingType.HABITAT) == 0
+                            && stock(s, Resource.FOOD) > 60 && stock(s, Resource.WATER) > 60) {
+                        Plan p = build(s, BuildingType.HABITAT, why);
+                        if (p != null) return p;
+                    }
+                    double foodNet = s.lastDay == null ? 0 : s.lastDay.net(Resource.FOOD);
+                    if (free > 1 && foodNet <= 0 && underway(s, BuildingType.FARM) == 0 && count(s, BuildingType.FARM) < 5) {
+                        Plan p = build(s, BuildingType.FARM, why + " needs FOOD");
+                        if (p != null) return p;
+                    }
+                    // Out of slots: grow the buildings already there, housing first, then the farms.
+                    if (free <= 1 && s.population >= s.populationCap * 0.8) {
+                        Plan p = upgradeLowest(s, BuildingType.HABITAT, why);
+                        if (p == null && foodNet <= 0) p = upgradeLowest(s, BuildingType.FARM, why + " needs FOOD");
+                        if (p != null) return p;
+                    }
+                }
+            }
+            case "fleet-10" -> {
+                long fleet = w.ships.size(); // ships being built count: they will finish
+                if (fleet >= 10 || !hasYard(hub)) return null;
+                // Don't spend the hub's METAL on hulls while a more wanted expansion goal still
+                // waits for its colonizer.
+                Goal exp = expansionGoal(w);
+                boolean colonizerWanted = exp != null && style != Style.INDUSTRIALIST
+                    && goalOrder().indexOf(exp.id()) < goalOrder().indexOf(g.id())
+                    && w.ships.stream().noneMatch(s -> s.shipClass == ShipClass.COLONIZER);
+                if (colonizerWanted || stock(hub, Resource.METAL) < 100) return null;
+                // Haulers: no tank of their own, so the fleet doesn't drain the hub's HYDROGEN.
+                Plan p = newShip(w, hub, ShipClass.HAULER);
+                if (p != null) return withWhy(p, why);
+            }
+            default -> { }
+        }
+        return null;
+    }
+
+    /** Upgrades the lowest-level working {@code t} at {@code s}, or null when none can be. */
+    static Plan upgradeLowest(Site s, BuildingType t, String why) {
+        Building best = null;
+        for (Building b : s.buildings)
+            if (b.type == t && Construction.whyNotUpgrade(s, b) == null && (best == null || b.level < best.level)) best = b;
+        if (best == null) return null;
+        return costed(new UpgradeBuildingCommand(s.id, best.id), "upgrade " + t + " #" + best.id + " at " + s.id
+            + " to L" + (best.level + 1) + " (" + why + ")", s, Construction.upgradeCost(t, best.level + 1).resources(), -1);
+    }
+
+    static boolean hasYard(Site hub) {
+        return hub.buildings.stream().anyMatch(b -> b.type == BuildingType.SHIPYARD && b.isOperational());
+    }
+
+    static Plan withWhy(Plan p, String why) { return new Plan(p.cmd(), p.desc() + " (" + why + ")", p.costSite(), p.expectDelta()); }
+
+    /**
+     * GoalPhase runs last in a tick, so once the move is done every goal whose test holds must be
+     * achieved, and each goal newly achieved must have said so with exactly one event.
+     */
+    static void checkGoals(World w, Set<String> before, List<Event> fresh) {
+        for (Goal g : GoalCatalog.all()) {
+            boolean holds = g.predicate().test(w), got = w.goals.achieved.contains(g.id());
+            if (holds && !got) violation("goal " + g.id() + " holds at t" + w.tick + " but is not achieved");
+            if (before.contains(g.id()) && !got) violation("goal " + g.id() + " was un-achieved at t" + w.tick);
+            if (got && !before.contains(g.id())) {
+                long n = fresh.stream().filter(e -> e.kind() == EventKind.GOAL_ACHIEVED
+                    && e.message().equals("Goal achieved: " + g.name())).count();
+                if (n != 1) violation("goal " + g.id() + " achieved at t" + w.tick + " with " + n + " GOAL_ACHIEVED events");
+            }
+        }
     }
 
     static Style pickStyle(long seed) {
@@ -572,7 +778,8 @@ public class ContinuousPlayTester {
         // A colony that settles down mostly ticks; move on so every style gets played.
         boolean settled = w.tick >= SEED_DAYS;
         if (deadMoves >= 30 || settled) {
-            log((settled ? "SURVIVED" : "COLLAPSE") + " seed=" + seed + " at tick " + w.tick + "; starting a new seed");
+            log((settled ? "SURVIVED" : "COLLAPSE") + " seed=" + seed + " style=" + style + " at tick " + w.tick
+                + " goals=" + goalSummary(w) + "; starting a new seed");
             seed = new Random().nextLong() & 0xffffffffL;
             rng = new Random(seed ^ 0x5eedL);
             style = pickStyle(seed);
