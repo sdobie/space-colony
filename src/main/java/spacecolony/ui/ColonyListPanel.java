@@ -229,6 +229,25 @@ public class ColonyListPanel extends JPanel {
 
     /** Where a ship is or is headed, e.g. "→ Ares Base · 20d" or "Docked at Earth Hub". */
     static String shipStatusText(World w, Ship s) {
+        if (s.route != null) {
+            // Plan 12 §5.5: a route ship says so first.
+            if (s.routeHalt != null) return "↻ halted: " + haltShort(s.routeHalt);
+            return "↻ " + legText(w, s);
+        }
+        return legText(w, s);
+    }
+
+    /** "fuel" for a fuel shortfall, else the reason's first words. */
+    static String haltShort(String reason) {
+        return reason.startsWith("not enough fuel") ? "fuel" : reason;
+    }
+
+    /** "Earth Hub ⇄ Mars Base", a route's two colonies. */
+    static String routeText(World w, Ship s) {
+        return s.route == null ? "" : siteName(w, s.route.homeSiteId()) + " ⇄ " + siteName(w, s.route.awaySiteId());
+    }
+
+    private static String legText(World w, Ship s) {
         if (s.orbitingBodyId != null) return "Orbiting " + bodyName(w, s.orbitingBodyId);
         Transit t = s.transit;
         return switch (s.state) {
@@ -620,7 +639,13 @@ public class ColonyListPanel extends JPanel {
 
             int x = 14 + ICON + 10;
             title(g, s.name, UiColors.FOREGROUND, s.shipClass.name(), x, 19);
-            dim(g, shipStatusText(w, s), x, 34);
+            if (s.route != null && s.routeHalt != null) {
+                g.setFont(getFont().deriveFont(Font.PLAIN, 11f));
+                g.setColor(UiColors.WARNING);
+                g.drawString(clip(shipStatusText(w, s), g.getFontMetrics(), getWidth() - x - 12), x, 34);
+            } else {
+                dim(g, shipStatusText(w, s), x, 34);
+            }
             int bw = getWidth() - x - 12;
             Transit t = s.transit;
             if (s.state == ShipState.BUILDING) {
@@ -636,8 +661,12 @@ public class ColonyListPanel extends JPanel {
         @Override
         public String getToolTipText(MouseEvent e) {
             Ship s = engine.world().findShip(sel.id());
-            return s == null ? null : shipRowText(engine.world(), s) + String.format("  ·  cargo %.0f / %.0f · fuel %.0f",
+            if (s == null) return null;
+            String tip = shipRowText(engine.world(), s) + String.format("  ·  cargo %.0f / %.0f · fuel %.0f",
                 s.cargoMass(), s.shipClass.cargoCap(), s.fuelValue());
+            if (s.route != null) tip += "  ·  route " + routeText(engine.world(), s)
+                + (s.routeHalt != null ? " (halted: " + s.routeHalt + ")" : "");
+            return tip;
         }
 
         /** The ship's class drawing, nose up and to the right; flame lit while in flight. */

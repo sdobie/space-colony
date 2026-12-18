@@ -373,7 +373,7 @@ class PanelSmokeTest {
         return sb.toString();
     }
 
-    private static void paintToImage(JPanel panel, int w, int h) {
+    static void paintToImage(JPanel panel, int w, int h) {
         BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
         Graphics g = img.createGraphics();
         try {

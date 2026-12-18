@@ -255,6 +255,10 @@ public class DetailPanel extends JPanel {
                 line.setBorder(BorderFactory.createEmptyBorder(1, 8, 1, 0));
             }
         }
+        if (s.route != null) {
+            renderRoute(s);
+            return;
+        }
         if (orbiting != null && s.shipClass == ShipClass.EXPLORER) {
             // An explorer flies on from orbit on its own tank.
             JButton dispatch = new JButton("Dispatch...");
@@ -276,6 +280,65 @@ public class DetailPanel extends JPanel {
             dispatch.addActionListener(e -> spacecolony.ui.dialogs.DispatchShipDialog.show(this, engine, s.id));
             content.add(dispatch);
         }
+    }
+
+    public static final String TARGET_STOP_ROUTE = "detail.stopRoute";
+    public static final String TARGET_RESUME_ROUTE = "detail.resumeRoute";
+    public static final String TARGET_EDIT_ROUTE = "detail.editRoute";
+
+    /** The ship's supply route (Plan 12 §5.5): its colonies, loads, rule, trips, any halt, and buttons. */
+    private void renderRoute(Ship s) {
+        World w = engine.world();
+        content.add(Box.createVerticalStrut(6));
+        addLabel("Supply route", UiColors.INFO);
+        for (String line : routeLines(w, s)) content.add(wrappingText(line, UiColors.FOREGROUND_DIM, null));
+        if (s.routeHalt != null)
+            content.add(wrappingText("Halted: " + s.routeHalt, UiColors.WARNING, null));
+        content.add(Box.createVerticalStrut(6));
+        JButton stop = new JButton("Stop route");
+        stop.setName(TARGET_STOP_ROUTE);
+        stop.setToolTipText(s.state == ShipState.IN_TRANSIT || s.state == ShipState.UNLOADING
+            ? "Finish this leg, then stay at " + siteName(w, s.transit == null ? null : s.transit.destSiteId())
+            : "Stop here and hand back any load");
+        stop.addActionListener(e -> engine.enqueue(new spacecolony.sim.commands.StopRouteCommand(s.id)));
+        content.add(stop);
+        if (s.routeHalt != null) {
+            JButton resume = new JButton("Resume");
+            resume.setName(TARGET_RESUME_ROUTE);
+            resume.addActionListener(e -> engine.enqueue(new spacecolony.sim.commands.ResumeRouteCommand(s.id)));
+            content.add(resume);
+        }
+        JButton edit = new JButton("Edit route...");
+        edit.setName(TARGET_EDIT_ROUTE);
+        boolean home = s.state == ShipState.IDLE && s.route.homeSiteId().equals(s.currentSiteId);
+        edit.setEnabled(home);
+        edit.setToolTipText(home ? null : "Edit the route when the ship is home and stopped");
+        edit.addActionListener(e -> spacecolony.ui.dialogs.DispatchShipDialog.show(this, engine, s.id));
+        content.add(edit);
+    }
+
+    /** "Earth Hub ⇄ Mars Base", "Out: 30 WATER", "Back: nothing", the leave rule, and trips and leg. */
+    static java.util.List<String> routeLines(World w, Ship s) {
+        spacecolony.sim.Route r = s.route;
+        java.util.List<String> out = new java.util.ArrayList<>();
+        out.add(siteName(w, r.homeSiteId()) + " ⇄ " + siteName(w, r.awaySiteId()));
+        out.add("Out: " + loadText(r.outbound()));
+        out.add("Back: " + loadText(r.inbound()));
+        out.add(r.leave() == spacecolony.sim.Route.LeaveRule.AFTER_5_DAYS
+            ? "Leaves after 5 days with what's loaded" : "Leaves when the load is aboard");
+        out.add((s.tripsCompleted == 1 ? "1 round trip" : s.tripsCompleted + " round trips") + " · now "
+            + (s.routeLeg == spacecolony.sim.Route.Leg.OUTBOUND ? "outbound to " + siteName(w, r.awaySiteId())
+                                                                 : "heading home to " + siteName(w, r.homeSiteId())));
+        return out;
+    }
+
+    private static String loadText(java.util.Map<Resource, Double> m) {
+        return m.isEmpty() ? "nothing" : spacecolony.sim.phases.TransitPhase.amounts(m);
+    }
+
+    private static String siteName(World w, String id) {
+        Site st = id == null ? null : w.findSite(id);
+        return st != null ? st.name : String.valueOf(id);
     }
 
     private void renderShipUnderConstruction(Ship s) {
