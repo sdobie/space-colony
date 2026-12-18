@@ -16,6 +16,8 @@ public class TopBar extends JPanel {
     private final JLabel tickLabel = new JLabel();
     private final JLabel creditsLabel = new JLabel();
     private final JLabel statusLabel = new JLabel();
+    /** Why auto-pause stopped the clock (Plan 12 §4.3); blank otherwise. */
+    private final JLabel pauseLabel = new JLabel();
     private final Timer statusClear = new Timer(3000, e -> statusLabel.setText(""));
     private final JButton pauseBtn = speedButton("⏸", Speed.PAUSED);
     private final JButton x1Btn = speedButton("1×", Speed.X1);
@@ -42,6 +44,8 @@ public class TopBar extends JPanel {
         creditsLabel.setForeground(UiColors.FOREGROUND);
         left.add(tickLabel);
         left.add(creditsLabel);
+        pauseLabel.setForeground(UiColors.WARNING);
+        left.add(pauseLabel);
         statusLabel.setForeground(UiColors.INFO);
         left.add(statusLabel);
         statusClear.setRepeats(false);
@@ -84,6 +88,15 @@ public class TopBar extends JPanel {
 
     String statusText() { return statusLabel.getText(); }
 
+    String pauseText() { return pauseLabel.getText(); }
+
+    /** "Paused: Mars Base runs out of WATER in 7 days", cut to {@code max} characters with an ellipsis. */
+    static String pauseText(String reason, int max) {
+        if (reason == null) return "";
+        String t = "Paused: " + reason;
+        return t.length() <= max ? t : t.substring(0, max - 1) + "…";
+    }
+
     private JButton speedButton(String label, Speed s) {
         JButton b = new JButton(label);
         b.setFocusable(false);
@@ -109,5 +122,8 @@ public class TopBar extends JPanel {
         x1Btn.setEnabled(sp != Speed.X1);
         x4Btn.setEnabled(sp != Speed.X4);
         x16Btn.setEnabled(sp != Speed.X16);
+        String reason = engine.autoPause().reason();
+        pauseLabel.setText(pauseText(reason, 60));
+        pauseLabel.setToolTipText(reason == null ? null : "Paused: " + reason);
     }
 }

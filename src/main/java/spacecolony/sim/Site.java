@@ -31,6 +31,8 @@ public class Site {
      */
     public int dustDays;
     public double dustFactor = 1.0;
+    /** FOOD and WATER already warned about as running short (Plan 12 §4.2); saved. */
+    public final java.util.EnumSet<Resource> supplyWarned = java.util.EnumSet.noneOf(Resource.class);
     /** Yesterday's itemised economy; not saved, so null until the first tick after a load. */
     public DayReport lastDay;
 

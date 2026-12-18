@@ -175,6 +175,38 @@ public class ColonyListPanel extends JPanel {
             instanceof Outlook.EmptyIn e && e.days() <= 10;
     }
 
+    /** Days shown on a colony card's gauge: a falling stock that runs out within this many days. */
+    static final int DAYS_LEFT_SHOWN = 99;
+
+    /**
+     * Days until {@code r} runs out at yesterday's net, when it is falling and that is
+     * {@link #DAYS_LEFT_SHOWN} days or fewer (0 when it is already gone); empty otherwise
+     * (Plan 12 §4.1).
+     */
+    static java.util.OptionalInt daysLeft(Site s, Resource r) {
+        DayReport d = s.lastDay;
+        if (d == null) return java.util.OptionalInt.empty();
+        Outlook o = Outlook.of(s.stockpile.getOrDefault(r, 0.0), s.stockpileCap.getOrDefault(r, 1000.0), d.net(r));
+        if (o instanceof Outlook.Empty) return java.util.OptionalInt.of(0);
+        if (o instanceof Outlook.EmptyIn e && e.days() <= DAYS_LEFT_SHOWN) return java.util.OptionalInt.of(e.days());
+        return java.util.OptionalInt.empty();
+    }
+
+    /** Normal above 30 days, amber at 30 or fewer, red at 10 or fewer. */
+    static Color daysLeftColor(int days) {
+        if (days <= 10) return UiColors.ERROR;
+        if (days <= 30) return UiColors.WARNING;
+        return UiColors.FOREGROUND_DIM;
+    }
+
+    /** "FOOD 180 / 1000, empty in 38 days" (or without the days when it isn't falling). */
+    static String gaugeTip(Site s, Resource r) {
+        String t = String.format("%s %.0f / %.0f", r, s.stockpile.getOrDefault(r, 0.0), s.stockpileCap.getOrDefault(r, 1000.0));
+        var d = daysLeft(s, r);
+        if (d.isPresent()) t += d.getAsInt() == 0 ? ", empty" : ", empty in " + d.getAsInt() + (d.getAsInt() == 1 ? " day" : " days");
+        return t;
+    }
+
     /** "Ark  ·", or "Ark  · orbiting Mars" for a colonizer waiting at an unsettled body. */
     static String shipRowText(World w, Ship s) {
         String text = s.name + "  " + stateGlyph(s);
@@ -535,17 +567,24 @@ public class ColonyListPanel extends JPanel {
         @Override
         public String getToolTipText(MouseEvent e) {
             Site s = engine.world().findSite(sel.id());
-            return s == null ? null : String.format("FOOD %.0f / %.0f · WATER %.0f / %.0f",
-                s.stockpile.getOrDefault(Resource.FOOD, 0.0), s.stockpileCap.getOrDefault(Resource.FOOD, 0.0),
-                s.stockpile.getOrDefault(Resource.WATER, 0.0), s.stockpileCap.getOrDefault(Resource.WATER, 0.0));
+            return s == null ? null : gaugeTip(s, Resource.FOOD) + " · " + gaugeTip(s, Resource.WATER);
         }
 
-        /** The resource's glyph, then its fill bar. */
+        /** The resource's glyph, then its fill bar, then days left when it is falling (Plan 12 §4.1). */
         private void gauge(Graphics2D g, Site s, Resource r, Color c, int x, int y, int w) {
             ResourceGlyphs.draw(g, r, x, y - 3.5, 11);
             int lw = 11 + 4;
+            int dw = 0;
+            var days = daysLeft(s, r);
+            if (days.isPresent()) {
+                g.setFont(getFont().deriveFont(Font.BOLD, 9.5f));
+                String label = days.getAsInt() + "d";
+                dw = g.getFontMetrics().stringWidth("99d") + 4;
+                g.setColor(daysLeftColor(days.getAsInt()));
+                g.drawString(label, x + w - g.getFontMetrics().stringWidth(label), y + 5);
+            }
             double f = fill(s.stockpile.getOrDefault(r, 0.0), s.stockpileCap.getOrDefault(r, 1000.0));
-            bar(g, x + lw, y, w - lw, f, f < 0.1 ? UiColors.WARNING : c);
+            bar(g, x + lw, y, w - lw - dw, f, f < 0.1 ? UiColors.WARNING : c);
         }
     }
 
