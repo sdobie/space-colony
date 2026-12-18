@@ -42,6 +42,9 @@ public final class TransitPhase {
             } else if (s.state == ShipState.IN_TRANSIT && w.tick >= s.transit.arrivalTick()) {
                 s.state = ShipState.UNLOADING;
                 s.currentSiteId = s.transit.destSiteId();
+                // A delivery: cargo arriving at a colony other than the one it left (Plan 12 §6.1).
+                if (s.cargoMass() > 1e-9 && !s.currentSiteId.equals(s.transit.originSiteId()))
+                    w.goals.bump(spacecolony.sim.GoalState.DELIVERIES);
                 // Keep s.transit for the destSiteId; we'll clear it when fully unloaded.
                 Site dest = w.findSite(s.currentSiteId);
                 String destName = dest != null ? dest.name : s.currentSiteId;

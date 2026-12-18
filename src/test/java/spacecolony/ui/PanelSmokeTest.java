@@ -312,6 +312,9 @@ class PanelSmokeTest {
             paintToImage(goalList, 480, 1200);
             String goalText = allText(goalList);
             assertTrue(goalText.contains("Expansion") && goalText.contains("Population") && goalText.contains("Fleet"), goalText);
+            assertTrue(goalText.indexOf("Next up") < goalText.indexOf("Getting started")
+                && goalText.indexOf("Getting started") < goalText.indexOf("Expansion"), goalText);
+            assertTrue(goalText.contains("Break Ground  —  Finish building something new."), goalText);
             assertTrue(progressBarText(goalList).contains("1 / 5 bodies"), progressBarText(goalList));
         });
     }

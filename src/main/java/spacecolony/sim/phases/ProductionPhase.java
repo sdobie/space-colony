@@ -92,6 +92,7 @@ public final class ProductionPhase {
             if (--bd.daysLeft > 0) continue;
             bd.level++;
             String name = BuildingCatalog.displayName(bd.type);
+            w.goals.bump(bd.level == 1 ? spacecolony.sim.GoalState.BUILDINGS : spacecolony.sim.GoalState.UPGRADES);
             String msg = bd.level == 1 ? name + " finished at " + s.name
                                        : name + " upgraded to L" + bd.level + " at " + s.name;
             w.emit(new Event(w.tick, EventSeverity.INFO, EventKind.BUILDING_COMPLETED, msg, b.id, s.id, null));
@@ -109,6 +110,7 @@ public final class ProductionPhase {
             ship.buildDaysLeft = 0;
             ship.yardBuildingId = 0;
             ship.state = ShipState.IDLE;
+            w.goals.bump(spacecolony.sim.GoalState.SHIPS_BUILT);
             w.emit(new Event(w.tick, EventSeverity.INFO, EventKind.SHIP_COMPLETED,
                 ship.name + " is ready at " + s.name, b.id, s.id, ship.id));
         }

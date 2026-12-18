@@ -8,6 +8,28 @@ import java.util.function.ToDoubleFunction;
 public final class GoalCatalog {
     private static final Map<String, Goal> BY_ID = new LinkedHashMap<>();
     static {
+        // Getting started (Plan 12 §6.1): a chain of quick goals, in the order a new player meets them.
+        tally("first-building", "Break Ground", "Finish building something new.", 500, 20, GoalState.BUILDINGS);
+        state("first-research", "First Light", "Research a tech.", 500, 20, w -> !w.tech.researched.isEmpty());
+        tally("first-ship", "Launch Day", "Build a ship.", 500, 30, GoalState.SHIPS_BUILT);
+        tally("first-upgrade", "Moving Up", "Finish a building upgrade.", 500, 30, GoalState.UPGRADES);
+        state("first-survey", "Eyes Out", "Survey a body other than Earth with an explorer.", 750, 40,
+            w -> w.surveyedBodies.stream().anyMatch(id -> !id.equals(spacecolony.world.SystemLayout.STARTING_SITE_BODY)));
+        state("water-positive", "Water Works",
+            "End a day with a colony's WATER steady or rising, with people there and a working refinery.", 750, 40,
+            GoalCatalog::waterPositive);
+        add(new Goal("pop-250", "Growing", "Total population across all sites >= 250.",
+            GoalCategory.GETTING_STARTED, 750, 40, w -> totalPop(w) >= 250, w -> totalPop(w) / 250.0));
+        tally("first-delivery", "Special Delivery", "Unload cargo at a colony other than the one it came from.",
+            750, 50, GoalState.DELIVERIES);
+        state("first-fuel", "Fuel Up", "Make HYDROGEN or SYNFUEL at any colony.", 1000, 50, GoalCatalog::makesFuel);
+        add(new Goal("second-colony", "Second Home", "Have two colonies.", GoalCategory.GETTING_STARTED, 1000, 60,
+            w -> colonies(w) >= 2, w -> colonies(w) / 2.0));
+        tally("first-route", "Supply Line", "A ship on a supply route completes a round trip.", 1000, 60,
+            GoalState.ROUTE_TRIPS);
+        add(new Goal("pop-500", "Settled In", "Total population across all sites >= 500.",
+            GoalCategory.GETTING_STARTED, 1000, 60, w -> totalPop(w) >= 500, w -> totalPop(w) / 500.0));
+
         Predicate<World> marsColony = w -> w.bodies.stream().filter(b -> b.id.equals("mars"))
             .flatMap(b -> b.sites.stream()).findAny().isPresent();
         add(new Goal("first-mars-colony", "Settle Mars",
@@ -46,6 +68,37 @@ public final class GoalCatalog {
         add(new Goal("five-bodies", "Five-Body Network",
             "Have sites on 5 distinct bodies.", GoalCategory.EXPANSION, 12000, 1000,
             w -> settledBodies(w) >= 5, w -> settledBodies(w) / 5.0));
+    }
+
+    private static void tally(String id, String name, String desc, long credits, long research, String key) {
+        Predicate<World> p = w -> w.goals.tally(key) >= 1;
+        add(new Goal(id, name, desc, GoalCategory.GETTING_STARTED, credits, research, p, binary(p)));
+    }
+
+    private static void state(String id, String name, String desc, long credits, long research, Predicate<World> p) {
+        add(new Goal(id, name, desc, GoalCategory.GETTING_STARTED, credits, research, p, binary(p)));
+    }
+
+    static boolean waterPositive(World w) {
+        return w.bodies.stream().flatMap(b -> b.sites.stream()).anyMatch(s ->
+            s.population > 0 && s.lastDay != null && s.lastDay.net(Resource.WATER) >= 0
+                && s.buildings.stream().anyMatch(b -> b.type == BuildingType.REFINERY && b.isOperational()));
+    }
+
+    static boolean makesFuel(World w) {
+        return w.bodies.stream().flatMap(b -> b.sites.stream()).anyMatch(s ->
+            s.productionRateCache.getOrDefault(Resource.HYDROGEN, 0.0) > 1e-9
+                || s.productionRateCache.getOrDefault(Resource.SYNFUEL, 0.0) > 1e-9);
+    }
+
+    /** Number of colonies (sites) anywhere. */
+    public static long colonies(World w) {
+        return w.bodies.stream().mapToLong(b -> b.sites.size()).sum();
+    }
+
+    /** The next {@code n} goals not yet achieved, in catalog order (the getting-started chain first). */
+    public static java.util.List<Goal> nextGoals(World w, int n) {
+        return BY_ID.values().stream().filter(g -> !w.goals.achieved.contains(g.id())).limit(n).toList();
     }
 
     /** Total population across every site. Shared by the pop goals and the goals modal. */

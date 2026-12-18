@@ -86,6 +86,16 @@ public class GoalsModal {
         JPanel list = new JPanel();
         list.setLayout(new BoxLayout(list, BoxLayout.Y_AXIS));
         list.setBackground(UiColors.PANEL_BACKGROUND);
+        List<Goal> next = GoalCatalog.nextGoals(w, 3);
+        if (!next.isEmpty()) {
+            JLabel nextHeader = label(NEXT_UP, UiColors.INFO);
+            nextHeader.setBorder(BorderFactory.createEmptyBorder(8, 12, 4, 12));
+            list.add(nextHeader);
+            for (Goal g : next) {
+                JLabel l = label("    " + g.name() + "  —  " + g.description(), UiColors.FOREGROUND);
+                list.add(l);
+            }
+        }
         for (GoalCategory cat : GoalCategory.values()) {
             List<Goal> goals = GoalCatalog.all().stream().filter(g -> g.category() == cat).toList();
             if (goals.isEmpty()) continue;
@@ -116,8 +126,11 @@ public class GoalsModal {
         return row;
     }
 
-    private static String categoryName(GoalCategory c) {
-        String n = c.name();
+    static final String NEXT_UP = "Next up";
+
+    /** GETTING_STARTED -> "Getting started". */
+    static String categoryName(GoalCategory c) {
+        String n = c.name().replace('_', ' ');
         return n.charAt(0) + n.substring(1).toLowerCase(Locale.ROOT);
     }
 
@@ -127,9 +140,14 @@ public class GoalsModal {
         return switch (g.id()) {
             case "pop-1000"    -> String.format(Locale.ROOT, "%,d / %,d", GoalCatalog.totalPop(w), 1000);
             case "pop-10000"   -> String.format(Locale.ROOT, "%,d / %,d", GoalCatalog.totalPop(w), 10000);
+            case "pop-250"     -> String.format(Locale.ROOT, "%,d / %,d", GoalCatalog.totalPop(w), 250);
+            case "pop-500"     -> String.format(Locale.ROOT, "%,d / %,d", GoalCatalog.totalPop(w), 500);
+            case "second-colony" -> GoalCatalog.colonies(w) + " / 2 colonies";
             case "fleet-10"    -> w.ships.size() + " / 10 ships";
             case "five-bodies" -> GoalCatalog.settledBodies(w) + " / 5 bodies";
-            case "first-mars-colony", "self-sufficient-mars", "belt-presence", "jovian-presence" -> "not yet";
+            case "first-mars-colony", "self-sufficient-mars", "belt-presence", "jovian-presence",
+                 "first-building", "first-research", "first-ship", "first-upgrade", "first-survey",
+                 "water-positive", "first-delivery", "first-fuel", "first-route" -> "not yet";
             default -> String.format(Locale.ROOT, "%.0f%%", g.displayProgress(w) * 100.0);
         };
     }
