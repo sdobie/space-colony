@@ -146,7 +146,7 @@ class PanelSmokeTest {
             p.setSize(280, 600);
             paintToImage(p, 280, 600);
             String text = allText(p);
-            assertTrue(text.contains("base 200 + habitats 100 × 1.20"), text);
+            assertTrue(text.contains("base 200 + habitats 150 × 1.20"), text);
             assertTrue(text.contains("Resources"), text);
             assertTrue(text.contains("Farm L1"), text);
         });
@@ -169,7 +169,8 @@ class PanelSmokeTest {
             paintToImage(p, 330, 900);
             String text = allText(p);
             assertTrue(text.contains("Research lab L1   damaged: repair 5 METAL, 3 COMPONENTS"), text);
-            assertTrue(text.contains("Refinery L1   54%: short of ICE"), text);
+            assertTrue(text.contains("Refinery L1   46%: short of ICE"), text);
+            assertTrue(text.contains("Electrolysis plant L1   idle: no ICE"), text);
             assertTrue(text.contains("Furnace L1   idle: no ORE"), text);
         });
     }

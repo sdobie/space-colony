@@ -49,7 +49,7 @@ public final class SiteEconomy {
                 powerProduced += output;
                 report.add(new FlowLine(src, Resource.ENERGY, output, output));
             } else {
-                double draw = BuildingCatalog.POWER_DRAW * bd.level;
+                double draw = BuildingCatalog.get(bd.type).powerDrawPerLevel() * bd.level;
                 powerDemand += draw;
                 report.add(new FlowLine(src, Resource.ENERGY, -draw, -draw));
             }
@@ -71,6 +71,7 @@ public final class SiteEconomy {
         // Farms' replanting biomass lands at the end of the day, so it can't feed another farm today.
         List<FlowLine> harvests = new ArrayList<>();
         List<Integer> fuelPlants = new ArrayList<>();
+        List<Integer> electrolyzers = new ArrayList<>();
         for (int i = 0; i < buildings.size(); i++) {
             Building bd = buildings.get(i);
             FlowSource src = new FlowSource.Building(i, bd.type, bd.level);
@@ -138,8 +139,10 @@ public final class SiteEconomy {
                     double foodMult = TechEffects.farmFoodMultiplier(w.tech);
                     // Impact dust (Plan 11) dims the sky: full planting and watering, less FOOD.
                     double dust = s.dustDays > 0 ? s.dustFactor : 1.0;
+                    // The biomass ask already carries the brownout, so its share is just the shortfall
+                    // of biomass on hand; powerFactor counts once (Plan 12 §3.3).
                     double foodProduced = bd.level * BuildingCatalog.FARM_FOOD * powerFactor *
-                                          Math.min(1.0, biomassConsumed / Math.max(1e-6, bd.level * BuildingCatalog.FARM_BIOMASS))
+                                          Math.min(1.0, biomassConsumed / Math.max(1e-6, biomassAsked))
                                         * foodMult * dust;
                     produce(stock, report, src, Resource.FOOD, foodProduced, bd.level * BuildingCatalog.FARM_FOOD * foodMult);
                     // Replanting: seed stock back from the harvest, plus what living soil grows. Scales
@@ -216,6 +219,7 @@ public final class SiteEconomy {
                     report.addOutcome(new BuildingOutcome(i, bd.type, bd.level, true, efficiency(report, i), limit, limitRes));
                 }
                 case FUEL_PLANT -> fuelPlants.add(i); // after every farm has planted (Plan 10 §4.3)
+                case ELECTROLYZER -> electrolyzers.add(i); // after every refinery has drawn its ice (Plan 12 §3.2)
                 case POWER_PLANT, HABITAT, SHIPYARD, RESEARCH_LAB ->
                     // Their effects (power, cap, ships, research) aren't slowed by brownouts.
                     report.addOutcome(new BuildingOutcome(i, bd.type, bd.level, true, 1.0, null, null));
@@ -230,6 +234,18 @@ public final class SiteEconomy {
             produce(stock, report, src, Resource.SYNFUEL, used * perBiomass, bd.level * BuildingCatalog.FUEL_PLANT_SYNFUEL);
             Limit limit = inputLimit(asked, used);
             Resource limitRes = limit != null ? Resource.BIOMASS : null;
+            if (limit == null && powerFactor < 1.0) limit = Limit.BROWNOUT;
+            report.addOutcome(new BuildingOutcome(i, bd.type, bd.level, true, efficiency(report, i), limit, limitRes));
+        }
+        for (int i : electrolyzers) {
+            Building bd = buildings.get(i);
+            FlowSource src = new FlowSource.Building(i, bd.type, bd.level);
+            double asked = bd.level * BuildingCatalog.ELECTROLYZER_ICE * powerFactor;
+            double used = consume(stock, report, src, Resource.ICE, asked, bd.level * BuildingCatalog.ELECTROLYZER_ICE);
+            double perIce = BuildingCatalog.ELECTROLYZER_HYDROGEN / BuildingCatalog.ELECTROLYZER_ICE;
+            produce(stock, report, src, Resource.HYDROGEN, used * perIce, bd.level * BuildingCatalog.ELECTROLYZER_HYDROGEN);
+            Limit limit = inputLimit(asked, used);
+            Resource limitRes = limit != null ? Resource.ICE : null;
             if (limit == null && powerFactor < 1.0) limit = Limit.BROWNOUT;
             report.addOutcome(new BuildingOutcome(i, bd.type, bd.level, true, efficiency(report, i), limit, limitRes));
         }

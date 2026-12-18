@@ -86,17 +86,22 @@ public final class TransitPhase {
                         drawFuel(origin, s, cost - s.fuelValue());
                     }
                     if (s.fuelValue() + 1e-9 < cost) {
-                        w.emit(new Event(w.tick, EventSeverity.WARNING, EventKind.SHIP_OUT_OF_FUEL,
-                            "Ship " + s.name + " aborted: insufficient fuel", null, null, s.id));
-                        // Return cargo to origin and reset state.
-                        // Snapshot via EnumMap to preserve deterministic ordinal iteration order.
+                        // Return cargo to origin as far as storage allows; the rest stays aboard
+                        // (Plan 12 §3.4). Snapshot via EnumMap for deterministic ordinal order.
+                        java.util.Map<Resource, Double> kept = new java.util.EnumMap<>(Resource.class);
                         for (var entry : new java.util.EnumMap<>(s.cargo).entrySet()) {
                             if (entry.getValue() > 0) {
-                                origin.stockpile.merge(entry.getKey(), entry.getValue(), Double::sum);
-                                ship(origin, s, Shipping.Kind.RETURNED, entry.getKey(), entry.getValue());
-                                s.cargo.put(entry.getKey(), 0.0);
+                                double back = origin.accept(entry.getKey(), entry.getValue());
+                                if (back > 0) ship(origin, s, Shipping.Kind.RETURNED, entry.getKey(), back);
+                                double left = entry.getValue() - back;
+                                s.cargo.put(entry.getKey(), left > 1e-9 ? left : 0.0);
+                                if (left > 1e-9) kept.put(entry.getKey(), left);
                             }
                         }
+                        String msg = "Ship " + s.name + " aborted: insufficient fuel";
+                        if (!kept.isEmpty()) msg += "; " + amounts(kept) + " stays aboard (storage full)";
+                        w.emit(new Event(w.tick, EventSeverity.WARNING, EventKind.SHIP_OUT_OF_FUEL,
+                            msg, null, null, s.id));
                         s.state = ShipState.IDLE;
                         s.transit = null;
                         continue;
@@ -176,6 +181,17 @@ public final class TransitPhase {
             "Ship " + s.name + " departed for " + (destSiteId != null ? destSiteId : (db != null ? db.name : destBody)),
             null, null, s.id));
         return null;
+    }
+
+    /** "40 ICE and 12 METAL", in resource order, rounded to whole units (at least 1). */
+    public static String amounts(java.util.Map<Resource, Double> m) {
+        java.util.List<String> parts = new java.util.ArrayList<>();
+        for (Resource r : Resource.values()) {
+            Double v = m.get(r);
+            if (v != null && v > 1e-9) parts.add(String.format("%.0f %s", Math.max(1.0, Math.rint(v)), r));
+        }
+        if (parts.size() <= 1) return String.join("", parts);
+        return String.join(", ", parts.subList(0, parts.size() - 1)) + " and " + parts.get(parts.size() - 1);
     }
 
     /** The message for a trip of {@code cost} that {@code s}'s tank can't cover. */

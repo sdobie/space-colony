@@ -38,7 +38,7 @@ public final class BuildingCatalog {
     public static final double FURNACE_ORE = REFINERY_ORE;
     public static final double FURNACE_METAL_PER_ORE = REFINERY_METAL_PER_ORE * 0.25;
     public static final double LAB_POINTS = 1.0;
-    public static final int HABITAT_CAP = 100;
+    public static final int HABITAT_CAP = 150;
     /** Factory: metal and silicate in, components out, per level per day. */
     public static final double FACTORY_METAL = 0.5;
     public static final double FACTORY_SILICATE = 0.5;
@@ -46,6 +46,10 @@ public final class BuildingCatalog {
     /** Fuel plant: biomass in, synfuel out, per level per day; runs after the farms (Plan 10). */
     public static final double FUEL_PLANT_BIOMASS = 1.0;
     public static final double FUEL_PLANT_SYNFUEL = 1.0;
+    /** Electrolysis plant (Plan 12): ICE in, HYDROGEN out, per level per day; twice a normal building's power. */
+    public static final double ELECTROLYZER_ICE = 2.0;
+    public static final double ELECTROLYZER_HYDROGEN = 1.0;
+    public static final double ELECTROLYZER_POWER_DRAW = 2 * POWER_DRAW;
 
     private static final Map<BuildingType, BuildingSpec> SPECS = new EnumMap<>(BuildingType.class);
 
@@ -106,6 +110,13 @@ public final class BuildingCatalog {
                 new Rate(Resource.BIOMASS, FUEL_PLANT_BIOMASS, Kind.INPUT),
                 new Rate(Resource.SYNFUEL, FUEL_PLANT_SYNFUEL, Kind.OUTPUT)),
             BuildCost.of(20, 10, 4));
+        add(BuildingType.ELECTROLYZER, "Electrolysis plant",
+            "Splits ice into hydrogen fuel. Power-hungry. Runs after refineries, so your colony drinks"
+                + " before it fuels ships.",
+            ELECTROLYZER_POWER_DRAW, List.of(
+                new Rate(Resource.ICE, ELECTROLYZER_ICE, Kind.INPUT),
+                new Rate(Resource.HYDROGEN, ELECTROLYZER_HYDROGEN, Kind.OUTPUT)),
+            BuildCost.of(25, 10, 5));
         add(BuildingType.POWER_PLANT, "Power plant",
             "Solar power for the other buildings. Output falls with distance from the sun; if"
                 + " demand outruns it, farms, mines, refineries and factories slow down.",

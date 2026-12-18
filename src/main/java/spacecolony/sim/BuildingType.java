@@ -11,5 +11,7 @@ public enum BuildingType {
     SHIPYARD,
     RESEARCH_LAB,
     /** Brews SYNFUEL from BIOMASS (Plan 10). */
-    FUEL_PLANT
+    FUEL_PLANT,
+    /** Splits ICE into HYDROGEN (Plan 12). */
+    ELECTROLYZER
 }

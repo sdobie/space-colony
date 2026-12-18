@@ -178,11 +178,22 @@ public final class CommandPhase {
         // docked at rather than scrapping it with the hull.
         Site dock = w.findSite(s.currentSiteId);
         if (dock != null) {
+            // As far as storage allows; what doesn't fit is lost and said so (Plan 12 §3.4).
+            java.util.Map<Resource, Double> lost = new java.util.EnumMap<>(Resource.class);
             for (var entry : s.cargo.entrySet()) {
-                if (entry.getValue() > 0) dock.stockpile.merge(entry.getKey(), entry.getValue(), Double::sum);
+                double v = entry.getValue();
+                if (v > 0) {
+                    double over = v - dock.accept(entry.getKey(), v);
+                    if (over > 1e-9) lost.merge(entry.getKey(), over, Double::sum);
+                }
             }
             // Its tank drains back into the dock's fuel stocks too.
-            drainTank(s, dock);
+            drainTank(s, dock, lost);
+            if (!lost.isEmpty()) {
+                w.emit(new Event(w.tick, EventSeverity.WARNING, EventKind.CARGO_LOST,
+                    "Retired " + s.name + " at " + dock.name + "; " + TransitPhase.amounts(lost)
+                        + " lost (storage full)", dock.bodyId, dock.id, null));
+            }
         }
         w.ships.remove(s);
     }
@@ -309,11 +320,17 @@ public final class CommandPhase {
                              originSite.name, estCost, available, Fuels.describe(all));
     }
 
-    /** Empties {@code s}'s tank into {@code into}'s stock, fuel by fuel. */
-    private static void drainTank(Ship s, Site into) {
+    /** Empties {@code s}'s tank into {@code into}'s stock, fuel by fuel, up to its caps. */
+    private static void drainTank(Ship s, Site into) { drainTank(s, into, null); }
+
+    /** As {@link #drainTank(Ship, Site)}, adding whatever didn't fit to {@code lost} when given. */
+    private static void drainTank(Ship s, Site into, java.util.Map<Resource, Double> lost) {
         for (Resource r : Fuels.ALL) {
             double v = s.tank.getOrDefault(r, 0.0);
-            if (v > 1e-9) into.stockpile.merge(r, v, Double::sum);
+            if (v > 1e-9) {
+                double over = v - into.accept(r, v);
+                if (over > 1e-9 && lost != null) lost.merge(r, over, Double::sum);
+            }
             s.tank.put(r, 0.0);
         }
     }

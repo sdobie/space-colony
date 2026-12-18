@@ -13,5 +13,7 @@ public enum EventKind {
     RESEARCH_COMPLETED,
     BUILDING_COMPLETED,
     BODY_SURVEYED,
-    SHIP_COMPLETED
+    SHIP_COMPLETED,
+    /** Goods handed back from a ship found no room and were lost (Plan 12 §3.4). */
+    CARGO_LOST
 }
