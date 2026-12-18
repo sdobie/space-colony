@@ -51,6 +51,7 @@ public final class BuildingGlyphs {
         GLYPHS.put(BuildingType.SHIPYARD, BuildingGlyphs::shipyard);
         GLYPHS.put(BuildingType.RESEARCH_LAB, BuildingGlyphs::researchLab);
         GLYPHS.put(BuildingType.FUEL_PLANT, BuildingGlyphs::fuelPlant);
+        GLYPHS.put(BuildingType.ELECTROLYZER, BuildingGlyphs::electrolyzer);
     }
 
     private BuildingGlyphs() {}
@@ -204,6 +205,19 @@ public final class BuildingGlyphs {
         h.draw(new Line2D.Double(6, 6.4, 13.2, 6.4));
         h.draw(new Line2D.Double(6, 9.4, 13.2, 9.4));
         fillOutlined(h, new Ellipse2D.Double(8.2, 6.9, 3, 3), new Color(255, 160, 60));
+    }
+
+    /** Two cells, ice blue and hydrogen pale, joined by a lit spark (Plan 12). */
+    private static void electrolyzer(Graphics2D h) {
+        ground(h, GROUND);
+        Shape left = new RoundRectangle2D.Double(2, 4.6, 5, 8, 2.4, 2.4);
+        Shape right = new RoundRectangle2D.Double(9, 4.6, 5, 8, 2.4, 2.4);
+        fillOutlined(h, left, grad(2, 0, new Color(170, 220, 255), 7, 0, new Color(70, 130, 190)));
+        fillOutlined(h, right, grad(9, 0, new Color(235, 240, 255), 14, 0, new Color(150, 160, 190)));
+        h.setColor(STEEL_DARK);
+        h.draw(new Line2D.Double(7, 6.4, 9, 6.4));
+        Path2D spark = poly(8.6, 7.4, 7.4, 9.6, 8.4, 9.6, 7.6, 11.8, 9.2, 9, 8.2, 9);
+        fillOutlined(h, spark, LIT);
     }
 
     /** A sawtooth-roofed works with a row of lit windows. */

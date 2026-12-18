@@ -69,7 +69,7 @@ A **Body** has a fixed orbit, type, mass, radius, surface seed, resource yield m
 A **Site** is a single colony located at a `(lat, lon)` on a body. It has aggregate stats — population, morale, stockpile, production rates — not a building grid. A body can host multiple sites at different locations; resource yields differ by location.
 
 A site holds a list of **Buildings**. Each building has a type and a level. Building types in v1:
-- HABITAT — population cap
+- HABITAT — population cap (150 per level since Plan 12)
 - FARM — produces FOOD, consumes WATER + ENERGY
 - MINE — produces ORE / SILICATE / ICE depending on body and yield
 - REFINERY — converts ORE → METAL, ICE → WATER
@@ -77,6 +77,7 @@ A site holds a list of **Buildings**. Each building has a type and a level. Buil
 - POWER_PLANT — produces ENERGY (solar; output scales with distance from sun)
 - SHIPYARD — required to build/dock ships at this site
 - RESEARCH_LAB — produces research points
+- ELECTROLYZER ("Electrolysis plant", Plan 12) — splits 2 ICE into 1 HYDROGEN per level, draws 4 power per level, runs after refineries
 
 Buildings are abstract: no on-surface placement, no adjacency rules. A site is one entity with a list of building entries.
 
@@ -118,6 +119,8 @@ A discrete fleet. Each ship is its own entity with:
 - `fuelCost = k_fuel · (dryMass + cargoMass) · distance`. Fuel is deducted immediately at departure.
 - The dispatch command itself does an estimated-fuel check at command time (using current positions) and rejects if the ship clearly can't afford the manifest, emitting a warning event ("Ship X has insufficient fuel for this manifest"). A second check at actual departure can still abort the trip if positions have drifted enough during loading to make the trip infeasible.
 
+**Supply routes** (Plan 12, `2026-12-13-plan-12-fun-and-flow-design.md`): a hauler or tanker can run a standing round trip between two colonies, loading an outbound manifest at home and an optional return manifest away. It leaves when the load is aboard (or after 5 days with what's there), takes its return fuel at home, and halts with a ROUTE_HALTED event when a colony can't fuel the next leg; the player resumes, edits or stops it.
+
 Ships are built at SHIPYARD sites (Plan 10): METAL and COMPONENTS paid from the colony up front (explorer 15/5, hauler 30/10, tanker 35/10, colonizer 60/20), then 10, 20, 25 or 40 work-days; a shipyard builds one ship at a time and does its level in work each day.
 
 ### 3.8 Tech tree
@@ -128,7 +131,7 @@ The tree is a DAG; some techs require prerequisites. Specific tech list and cost
 
 ### 3.9 Goals
 
-A list of optional achievements, e.g. "Found a self-sufficient colony beyond Mars", "Establish a presence in the asteroid belt", "Reach population 10,000 system-wide". Predicates evaluated each tick. Goals never end the game; they award credits and/or research points and surface as events when achieved.
+A list of optional achievements, e.g. "Found a self-sufficient colony beyond Mars", "Establish a presence in the asteroid belt", "Reach population 10,000 system-wide". Predicates evaluated each tick. Goals never end the game; they award credits and/or research points and surface as events when achieved. Since Plan 12, twelve Getting started goals (first building, first research, first ship, first upgrade, ...) come first, and the top bar shows the next unmet goal with its progress.
 
 ### 3.10 Events
 

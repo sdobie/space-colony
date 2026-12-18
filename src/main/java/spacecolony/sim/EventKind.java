@@ -13,5 +13,13 @@ public enum EventKind {
     RESEARCH_COMPLETED,
     BUILDING_COMPLETED,
     BODY_SURVEYED,
-    SHIP_COMPLETED
+    SHIP_COMPLETED,
+    /** Goods handed back from a ship found no room and were lost (Plan 12 §3.4). */
+    CARGO_LOST,
+    /** A colony is about to run out of FOOD or WATER (Plan 12 §4.2). */
+    SUPPLY_WARNING,
+    /** A ship on a supply route stopped itself, e.g. short of fuel (Plan 12 §5.4). */
+    ROUTE_HALTED,
+    /** A route ship found its destination's storage full and kept the rest aboard (Plan 12 §5.2). */
+    STORAGE_FULL
 }

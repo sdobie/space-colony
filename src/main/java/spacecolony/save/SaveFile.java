@@ -14,6 +14,7 @@ import spacecolony.sim.Body;
 import spacecolony.sim.Building;
 import spacecolony.sim.Event;
 import spacecolony.sim.Resource;
+import spacecolony.sim.Route;
 import spacecolony.sim.BuildingType;
 import spacecolony.sim.EventKind;
 import spacecolony.sim.EventSeverity;
@@ -25,7 +26,7 @@ import spacecolony.sim.Transit;
 import spacecolony.sim.World;
 import spacecolony.world.WorldGenerator;
 
-/** Save/load entry points. Schema version 6. */
+/** Save/load entry points. Schema version 7. */
 public final class SaveFile {
     /**
      * v2 (Plan 6) adds randomEventsEnabled, ship orbitingBodyId and transit destBodyId.
@@ -34,8 +35,10 @@ public final class SaveFile {
      * v5 (Plan 11) adds building offlineDays, damagedBy and damagedTick, and site dustDays and dustFactor.
      * v6 (Plan 10) renames FUEL to HYDROGEN, adds SYNFUEL, replaces ship fuel with a per-fuel tank,
      * and adds ship buildDaysLeft and yardBuildingId (state BUILDING).
+     * v7 (Plan 12) adds ship supply routes (route, routeLeg, routeHalt, tripsCompleted,
+     * loadingDays), site supplyWarned and goal tallies.
      */
-    public static final int SCHEMA_VERSION = 6;
+    public static final int SCHEMA_VERSION = 7;
     /** Oldest schema {@link #fromJson} still reads; v1 files load with the v2 defaults. */
     public static final int MIN_READABLE_VERSION = 1;
     private SaveFile() {}
@@ -116,6 +119,9 @@ public final class SaveFile {
         o.put("stockpileCap", resourceMap(s.stockpileCap));
         o.put("dustDays", num(s.dustDays));
         o.put("dustFactor", num(Double.toString(s.dustFactor)));
+        List<JsonValue> warned = new ArrayList<>();
+        for (Resource r : s.supplyWarned) warned.add(str(r.name()));
+        o.put("supplyWarned", new JsonValue.JsonArray(warned));
         List<JsonValue> bldgs = new ArrayList<>();
         for (Building b : s.buildings) {
             Map<String, JsonValue> bo = new LinkedHashMap<>();
@@ -151,6 +157,19 @@ public final class SaveFile {
                 o.put("yardBuildingId", num(s.yardBuildingId));
             }
             o.put("cargo", resourceMap(s.cargo));
+            if (s.route != null) {
+                Map<String, JsonValue> r = new LinkedHashMap<>();
+                r.put("homeSiteId", str(s.route.homeSiteId()));
+                r.put("awaySiteId", str(s.route.awaySiteId()));
+                r.put("outbound", resourceMap(s.route.outbound()));
+                r.put("inbound", resourceMap(s.route.inbound()));
+                r.put("leave", str(s.route.leave().name()));
+                o.put("route", new JsonValue.JsonObject(r));
+                o.put("routeLeg", str(s.routeLeg.name()));
+                o.put("routeHalt", optStr(s.routeHalt));
+                o.put("tripsCompleted", num(s.tripsCompleted));
+                o.put("loadingDays", num(s.loadingDays));
+            }
             if (s.transit != null) {
                 Map<String, JsonValue> t = new LinkedHashMap<>();
                 t.put("originSiteId", optStr(s.transit.originSiteId()));
@@ -185,6 +204,9 @@ public final class SaveFile {
         List<JsonValue> as = new ArrayList<>();
         for (String id : new TreeSet<>(w.goals.achieved)) as.add(str(id));
         o.put("achieved", new JsonValue.JsonArray(as));
+        Map<String, JsonValue> t = new LinkedHashMap<>();
+        w.goals.tallies.forEach((k, v) -> t.put(k, num(v)));
+        o.put("tallies", new JsonValue.JsonObject(t));
         return new JsonValue.JsonObject(o);
     }
 
@@ -276,6 +298,11 @@ public final class SaveFile {
         for (JsonValue v : ((JsonValue.JsonArray) goals.values().get("achieved")).values()) {
             w.goals.achieved.add(((JsonValue.JsonString) v).value());
         }
+        if (goals.values().get("tallies") instanceof JsonValue.JsonObject tallies) {
+            tallies.values().forEach((k, v) -> {
+                if (v instanceof JsonValue.JsonNumber n) w.goals.tallies.put(k, n.asLong());
+            });
+        }
 
         for (JsonValue ev : ((JsonValue.JsonArray) root.values().get("events")).values()) {
             w.emit(loadEvent((JsonValue.JsonObject) ev));
@@ -298,6 +325,10 @@ public final class SaveFile {
         loadResourceMap((JsonValue.JsonObject) o.values().get("stockpileCap"), s.stockpileCap);
         if (o.values().get("dustDays") instanceof JsonValue.JsonNumber dd) s.dustDays = (int) dd.asLong();
         if (o.values().get("dustFactor") instanceof JsonValue.JsonNumber df) s.dustFactor = df.asDouble();
+        if (o.values().get("supplyWarned") instanceof JsonValue.JsonArray sw) {
+            for (JsonValue v : sw.values())
+                if (v instanceof JsonValue.JsonString rs) s.supplyWarned.add(Resource.valueOf(rs.value()));
+        }
         for (JsonValue bv : ((JsonValue.JsonArray) o.values().get("buildings")).values()) {
             JsonValue.JsonObject bo = (JsonValue.JsonObject) bv;
             BuildingType type = BuildingType.valueOf(
@@ -342,6 +373,18 @@ public final class SaveFile {
         if (o.values().get("buildDaysLeft") instanceof JsonValue.JsonNumber bd) s.buildDaysLeft = (int) bd.asLong();
         if (o.values().get("yardBuildingId") instanceof JsonValue.JsonNumber yd) s.yardBuildingId = (int) yd.asLong();
         loadResourceMap((JsonValue.JsonObject) o.values().get("cargo"), s.cargo);
+        if (o.values().get("route") instanceof JsonValue.JsonObject ro) {
+            Map<Resource, Double> out = new EnumMap<>(Resource.class), in = new EnumMap<>(Resource.class);
+            loadResourceMap((JsonValue.JsonObject) ro.values().get("outbound"), out);
+            loadResourceMap((JsonValue.JsonObject) ro.values().get("inbound"), in);
+            s.route = new Route(optString(ro, "homeSiteId"), optString(ro, "awaySiteId"), out, in,
+                Route.LeaveRule.valueOf(optString(ro, "leave")));
+            String leg = optString(o, "routeLeg");
+            if (leg != null) s.routeLeg = Route.Leg.valueOf(leg);
+            s.routeHalt = optString(o, "routeHalt");
+            if (o.values().get("tripsCompleted") instanceof JsonValue.JsonNumber tc) s.tripsCompleted = (int) tc.asLong();
+            if (o.values().get("loadingDays") instanceof JsonValue.JsonNumber ld) s.loadingDays = (int) ld.asLong();
+        }
         JsonValue tv = o.values().get("transit");
         if (tv instanceof JsonValue.JsonObject to) {
             Map<Resource, Double> snapshot = new EnumMap<>(Resource.class);

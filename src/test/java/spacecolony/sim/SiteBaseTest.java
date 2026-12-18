@@ -33,6 +33,6 @@ class SiteBaseTest {
         assertEquals(100, planted.siteBase);
         // CommandPhase plants every colonizer site with an L1 HABITAT, and ProductionPhase
         // recomputes the cap in this same tick: siteBase 100 + habitat boost 100 = 200.
-        assertEquals(200, planted.populationCap);
+        assertEquals(250, planted.populationCap);
     }
 }

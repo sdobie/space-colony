@@ -17,6 +17,7 @@ import spacecolony.sim.World;
 import spacecolony.sim.economy.DayReport;
 import spacecolony.sim.economy.FlowLine;
 import spacecolony.sim.economy.FlowSource;
+import spacecolony.sim.economy.Outlook;
 import spacecolony.sim.economy.SiteEconomy;
 
 public final class ProductionPhase {
@@ -46,6 +47,9 @@ public final class ProductionPhase {
                 }
                 s.lastDay = day;
 
+                // 6b. Supply warnings (Plan 12 §4.2), for the people who ate today.
+                warnSupply(w, b, s, day);
+
                 // 7. Morale & population updates.
                 updateMorale(s, w.tech);
                 updatePopulation(s);
@@ -61,12 +65,34 @@ public final class ProductionPhase {
         }
     }
 
+    /** Days left at or under which a falling FOOD or WATER stock raises a supply warning. */
+    public static final int WARN_DAYS = 10;
+    /** Days left above which a warned stock may warn again. */
+    public static final int REARM_DAYS = 20;
+
+    private static void warnSupply(World w, Body b, Site s, DayReport day) {
+        for (Resource r : new Resource[] {Resource.FOOD, Resource.WATER}) {
+            if (s.population <= 0) { s.supplyWarned.remove(r); continue; }
+            Outlook o = Outlook.of(s.stockpile.getOrDefault(r, 0.0), s.stockpileCap.getOrDefault(r, 1000.0), day.net(r));
+            boolean low = o instanceof Outlook.Empty || (o instanceof Outlook.EmptyIn e && e.days() <= WARN_DAYS);
+            if (low && s.supplyWarned.add(r)) {
+                String msg = o instanceof Outlook.EmptyIn e
+                    ? s.name + " runs out of " + r + " in " + e.days() + (e.days() == 1 ? " day" : " days")
+                    : s.name + " is out of " + r;
+                w.emit(new Event(w.tick, EventSeverity.WARNING, EventKind.SUPPLY_WARNING, msg, b.id, s.id, null));
+            } else if (!low && !(o instanceof Outlook.EmptyIn e && e.days() <= REARM_DAYS)) {
+                s.supplyWarned.remove(r);
+            }
+        }
+    }
+
     private static void advanceConstruction(World w, Body b, Site s) {
         for (Building bd : s.buildings) {
             if (!bd.enabled || bd.daysLeft <= 0) continue;
             if (--bd.daysLeft > 0) continue;
             bd.level++;
             String name = BuildingCatalog.displayName(bd.type);
+            w.goals.bump(bd.level == 1 ? spacecolony.sim.GoalState.BUILDINGS : spacecolony.sim.GoalState.UPGRADES);
             String msg = bd.level == 1 ? name + " finished at " + s.name
                                        : name + " upgraded to L" + bd.level + " at " + s.name;
             w.emit(new Event(w.tick, EventSeverity.INFO, EventKind.BUILDING_COMPLETED, msg, b.id, s.id, null));
@@ -84,6 +110,7 @@ public final class ProductionPhase {
             ship.buildDaysLeft = 0;
             ship.yardBuildingId = 0;
             ship.state = ShipState.IDLE;
+            w.goals.bump(spacecolony.sim.GoalState.SHIPS_BUILT);
             w.emit(new Event(w.tick, EventSeverity.INFO, EventKind.SHIP_COMPLETED,
                 ship.name + " is ready at " + s.name, b.id, s.id, ship.id));
         }

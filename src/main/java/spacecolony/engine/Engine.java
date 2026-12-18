@@ -40,6 +40,7 @@ public class Engine {
     private int tickCount;
     /** Newest world event already logged, compared by identity. */
     private Event lastLogged;
+    private final AutoPause autoPause = new AutoPause();
 
     public Engine(World world) {
         this.world = world;
@@ -51,6 +52,8 @@ public class Engine {
     public Speed speed() { return speed; }
     public EngineEvent.ViewChanged.View view() { return view; }
     public boolean debugEnabled() { return debugEnabled; }
+    /** Which events stop the clock (Plan 12 §4.3); empty means never. */
+    public AutoPause autoPause() { return autoPause; }
 
     public void addListener(EngineListener l) {
         EdtGuard.assertEdt();
@@ -71,8 +74,14 @@ public class Engine {
     public void tick() {
         EdtGuard.assertEdt();
         simulator.advance(world);
-        logNewEvents();
+        List<Event> fresh = logNewEvents();
         tickTimes[tickCount++ % tickTimes.length] = System.nanoTime();
+        Event stop = speed.isPaused() ? null : autoPause.trigger(fresh);
+        if (stop != null) {
+            autoPause.pausedBy(stop);
+            LOG.info(() -> "Auto-pause: " + stop.message());
+            setSpeed(Speed.PAUSED);
+        }
         fire(new EngineEvent.WorldChanged(world.tick));
     }
 
@@ -138,6 +147,7 @@ public class Engine {
         simulator.clearCommands();
         lastLogged = newWorld.recentEvents.peekLast();
         tickCount = 0;
+        autoPause.clearReason();
         LOG.info(() -> "World replaced: seed=" + newWorld.seed + " tick=" + newWorld.tick);
         if (!Selection.NONE.equals(selection)) {
             selection = Selection.NONE;
@@ -161,6 +171,7 @@ public class Engine {
     }
 
     public void setSpeed(Speed s) {
+        if (!s.isPaused()) autoPause.clearReason();
         if (s == speed) return;
         speed = s;
         LOG.fine(() -> "Speed " + s);
@@ -178,9 +189,9 @@ public class Engine {
      * tick, because CommandPhase emits rejections with the pre-increment tick. If the marker
      * was evicted from the 200-event ring, the whole ring is logged.
      */
-    private void logNewEvents() {
+    private List<Event> logNewEvents() {
         var events = world.recentEvents;
-        if (events.isEmpty() || events.peekLast() == lastLogged) return;
+        if (events.isEmpty() || events.peekLast() == lastLogged) return List.of();
         List<Event> fresh = new ArrayList<>();
         for (Iterator<Event> it = events.descendingIterator(); it.hasNext(); ) {
             Event e = it.next();
@@ -196,6 +207,8 @@ public class Engine {
             }
         }
         lastLogged = events.peekLast();
+        java.util.Collections.reverse(fresh);
+        return fresh;
     }
 
     private void fire(EngineEvent e) {

@@ -83,7 +83,7 @@ class BuildForecastTest {
     void habitatRaisesTheCap() {
         World w = earth();
         BuildForecast f = BuildForecast.of(w, w.findSite(HUB), HABITAT);
-        assertTrue(has(f.facts(), "Population cap 300 → 400"), f.facts().toString());
+        assertTrue(has(f.facts(), "Population cap 350 → 500"), f.facts().toString());
     }
 
     @Test
@@ -169,7 +169,7 @@ class BuildForecastTest {
         assertEquals(15.0, f.cost().resources().get(Resource.METAL));
         assertEquals(json, SaveFile.toJson(w));
         int habitat = hub.buildings.get(0).id;
-        assertTrue(has(BuildForecast.ofUpgrade(w, hub, habitat).facts(), "Population cap 300 → 400"),
+        assertTrue(has(BuildForecast.ofUpgrade(w, hub, habitat).facts(), "Population cap 350 → 500"),
             BuildForecast.ofUpgrade(w, hub, habitat).facts().toString());
     }
 
