@@ -197,6 +197,9 @@ public class ContinuousPlayTester {
             Plan p = needs(w, s, s == hub);
             if (p != null) return p;
         }
+        // 2b. Plan 12: once there is a second colony, get a hauler onto a supply route to it.
+        Plan rp = routes(w, hub, sites);
+        if (rp != null) return rp;
         // 3. Work toward the style's next open goal.
         Plan gp = pursueGoal(w, hub, sites);
         if (gp != null) return gp;
@@ -282,6 +285,12 @@ public class ContinuousPlayTester {
             Plan p = build(s, BuildingType.MINE, "METAL low");
             if (p != null) return p;
         }
+        // Plan 12: an electrolysis plant splits spare ICE into HYDROGEN when hydrogen runs low.
+        if (!neglect && style != Style.CHAOTIC && stock(s, Resource.HYDROGEN) < 60 && stock(s, Resource.ICE) > 150
+                && count(s, BuildingType.ELECTROLYZER) == 0 && underway(s, BuildingType.ELECTROLYZER) == 0) {
+            Plan p = build(s, BuildingType.ELECTROLYZER, "HYDROGEN low, ICE spare");
+            if (p != null) return p;
+        }
         // Plan 10: the industrialist and expander styles brew synfuel once they have two farms.
         if ((style == Style.INDUSTRIALIST || style == Style.EXPANDER) && count(s, BuildingType.FARM) >= 2
                 && count(s, BuildingType.FUEL_PLANT) == 0 && underway(s, BuildingType.FUEL_PLANT) == 0) {
@@ -306,6 +315,11 @@ public class ContinuousPlayTester {
         }
         for (Ship s : w.ships) {
             if (s.state != ShipState.IDLE) continue;
+            if (s.route != null) {
+                Plan p = routed(w, s);
+                if (p != null) return p;
+                continue;
+            }
             Plan p = switch (s.shipClass) {
                 case COLONIZER -> colonizer(w, s, hub);
                 case EXPLORER -> explorer(w, s, sites);
@@ -384,9 +398,73 @@ public class ContinuousPlayTester {
         return null;
     }
 
+    static Plan routes(World w, Site hub, List<Site> sites) {
+        if (style != Style.BALANCED && style != Style.EXPANDER && style != Style.INDUSTRIALIST) return null;
+        if (sites.size() < 2) return null;
+        boolean anyRoute = false, anyHauler = false;
+        for (Ship s : w.ships) {
+            if (s.shipClass != ShipClass.HAULER && s.shipClass != ShipClass.TANKER) continue;
+            anyHauler = true;
+            if (s.route != null) { anyRoute = true; continue; }
+            if (s.state == ShipState.IDLE) {
+                Plan p = route(w, s, sites, hub);
+                if (p != null) return p;
+            }
+        }
+        if (!anyHauler && !anyRoute) return newShip(w, hub, ShipClass.HAULER);
+        return null;
+    }
+
+    /** Plan 12: a halted route ship resumes once the colony it loads at has fuel for the trip again. */
+    static Plan routed(World w, Ship s) {
+        if (s.routeHalt == null) return null;
+        Site at = w.findSite(s.currentSiteId);
+        if (at == null) return null;
+        Site other = w.findSite(s.route.deliverTo(s.routeLeg));
+        if (other == null) return null;
+        double need = CommandPhase.roundTripEstimate(w, s.shipClass, at, other, s.route.manifest(s.routeLeg), s.route.manifest(Route.other(s.routeLeg)));
+        double have = 0;
+        for (Resource r : Fuels.ALL) have += stock(at, r) * Fuels.value(r);
+        if (have < need * 1.5) return null;
+        return plain(new ResumeRouteCommand(s.id), "resume route of " + s.id + " at " + at.id);
+    }
+
+    /**
+     * Plan 12: the balanced, expander and industrialist styles put a hauler at the hub on a supply
+     * route to the thirstiest colony (whichever useful stock the hub has most of out, nothing
+     * back), one route per colony.
+     */
+    static Plan route(World w, Ship s, List<Site> sites, Site hub) {
+        if (style != Style.BALANCED && style != Style.EXPANDER && style != Style.INDUSTRIALIST) return null;
+        if (!hub.id.equals(s.currentSiteId)) return null;
+        Set<String> served = new HashSet<>();
+        for (Ship o : w.ships) if (o.route != null) served.add(o.route.awaySiteId());
+        Site best = null;
+        for (Site d : sites)
+            if (d != hub && !served.contains(d.id)
+                    && (best == null || stock(d, Resource.WATER) < stock(best, Resource.WATER))) best = d;
+        if (best == null) return null;
+        Resource r = null;
+        for (Resource c : List.of(Resource.WATER, Resource.FOOD, Resource.ICE, Resource.METAL, Resource.COMPONENTS, Resource.ORE)) {
+            if (c == Resource.ICE && count(best, BuildingType.REFINERY) == 0) continue;
+            if (c == Resource.ORE && count(best, BuildingType.REFINERY) + count(best, BuildingType.FURNACE) == 0) continue;
+            if (r == null || stock(hub, c) > stock(hub, r)) r = c;
+        }
+        double amount = Math.floor(Math.min(s.shipClass.cargoCap() / 2, stock(hub, r) - 80));
+        if (amount < 10) return null;
+        Map<Resource, Double> out = new EnumMap<>(Resource.class);
+        out.put(r, amount);
+        Route.LeaveRule leave = rng.nextBoolean() ? Route.LeaveRule.WHEN_FULL : Route.LeaveRule.AFTER_5_DAYS;
+        if (CommandPhase.whyNotRoute(w, s, best.id, out, Map.of()) != null) return null;
+        return plain(new SetRouteCommand(s.id, best.id, out, Map.of(), leave),
+                     "route " + s.id + ": " + out + " " + hub.id + " -> " + best.id + " (" + leave + ")");
+    }
+
     static Plan hauler(World w, Ship s, List<Site> sites, Site hub) {
         Site at = w.findSite(s.currentSiteId);
         if (at == null || sites.size() < 2) return null;
+        Plan routePlan = route(w, s, sites, hub);
+        if (routePlan != null) return routePlan;
         for (Resource r : List.of(Resource.ICE, Resource.WATER, Resource.FOOD, Resource.METAL, Resource.HYDROGEN)) {
             double have = stock(at, r);
             if (have < 150) continue;
@@ -710,6 +788,15 @@ public class ContinuousPlayTester {
                     boolean orbit = s.orbitingBodyId != null && w.findBody(s.orbitingBodyId) != null;
                     if (!docked && !orbit) violation(at + " " + s.state + " but neither docked nor in orbit (site=" + s.currentSiteId + ", orbit=" + s.orbitingBodyId + ")");
                     if (s.state == ShipState.LOADING && s.transit == null) violation(at + " LOADING with no transit");
+                }
+            }
+            if (s.route != null) {
+                Set<String> ends = Set.of(s.route.homeSiteId(), s.route.awaySiteId());
+                if (s.state == ShipState.IN_TRANSIT) {
+                    if (s.transit != null && !ends.contains(s.transit.destSiteId()))
+                        violation(at + " on route " + ends + " but flying to " + s.transit.destSiteId());
+                } else if (s.currentSiteId == null || !ends.contains(s.currentSiteId)) {
+                    violation(at + " on route " + ends + " but at " + s.currentSiteId + " (orbit " + s.orbitingBodyId + ")");
                 }
             }
         }
