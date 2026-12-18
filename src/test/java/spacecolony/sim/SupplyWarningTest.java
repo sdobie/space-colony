@@ -83,4 +83,11 @@ class SupplyWarningTest {
         sim.advance(w);
         assertEquals("Outpost runs out of FOOD in 5 days", warnings().get(0).message());
     }
+
+    @Test void warnedSetIsSaved() throws Exception {
+        s.stockpile.put(Resource.WATER, 4.0);
+        sim.advance(w);
+        World back = spacecolony.save.SaveFile.fromJson(spacecolony.save.SaveFile.toJson(w));
+        assertEquals(java.util.EnumSet.of(Resource.WATER), back.findSite("site-x").supplyWarned);
+    }
 }

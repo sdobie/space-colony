@@ -155,4 +155,13 @@ class EarlyGoalsTest {
         sim.advance(w);
         assertFalse(w.goals.achieved.contains("first-building"), "not until it's finished");
     }
+
+    @Test void talliesAreSaved() throws Exception {
+        World w = world();
+        w.goals.bump(GoalState.DELIVERIES);
+        w.goals.bump(GoalState.DELIVERIES);
+        World back = spacecolony.save.SaveFile.fromJson(spacecolony.save.SaveFile.toJson(w));
+        assertEquals(2, back.goals.tally(GoalState.DELIVERIES));
+        assertEquals(0, back.goals.tally(GoalState.UPGRADES));
+    }
 }

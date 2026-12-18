@@ -13,6 +13,7 @@ import spacecolony.sim.EventKind;
 import spacecolony.sim.EventSeverity;
 import spacecolony.sim.Fuels;
 import spacecolony.sim.Resource;
+import spacecolony.sim.Route;
 import spacecolony.sim.Ship;
 import spacecolony.sim.ShipClass;
 import spacecolony.sim.ShipState;
@@ -33,6 +34,9 @@ import spacecolony.sim.commands.DispatchShipCommand;
 import spacecolony.sim.commands.QueueResearchCommand;
 import spacecolony.sim.commands.RepairBuildingCommand;
 import spacecolony.sim.commands.RetireShipCommand;
+import spacecolony.sim.commands.ResumeRouteCommand;
+import spacecolony.sim.commands.SetRouteCommand;
+import spacecolony.sim.commands.StopRouteCommand;
 import spacecolony.sim.commands.SetRandomEventsCommand;
 import spacecolony.sim.commands.UpgradeBuildingCommand;
 
@@ -68,6 +72,9 @@ public final class CommandPhase {
             case RepairBuildingCommand rb -> applyRepair(w, rb);
             case CancelConstructionCommand cc -> applyCancel(w, cc);
             case DemolishBuildingCommand db -> applyDemolish(w, db);
+            case SetRouteCommand sr -> applySetRoute(w, sr);
+            case StopRouteCommand st -> applyStopRoute(w, st);
+            case ResumeRouteCommand rr -> applyResumeRoute(w, rr);
         }
     }
 
@@ -167,6 +174,7 @@ public final class CommandPhase {
         Ship s = w.findShip(rs.shipId());
         if (s == null) throw new CommandRejectedException("No such ship: " + rs.shipId());
         if (s.state == ShipState.IN_TRANSIT) throw new CommandRejectedException("Cannot retire ship in transit");
+        if (s.route != null) throw new CommandRejectedException(s.name + " runs a supply route; stop it first");
         if (s.state == ShipState.BUILDING) {
             // Cancelling a build refunds what it cost (Plan 10 §3.5).
             Site yardSite = w.findSite(s.currentSiteId);
@@ -246,6 +254,7 @@ public final class CommandPhase {
         }
         if (s.state == ShipState.BUILDING)
             throw new CommandRejectedException(s.name + " is still being built: " + ShipYards.daysLeftText(w, s));
+        if (s.route != null) throw new CommandRejectedException(s.name + " runs a supply route; stop it first");
         if (s.state != ShipState.IDLE) throw new CommandRejectedException("Ship not idle: " + ds.shipId());
         String destBodyId;
         if (ds.destSiteId() != null) {
@@ -277,6 +286,106 @@ public final class CommandPhase {
         s.state = ShipState.LOADING;
         s.transit = new Transit(s.currentSiteId, ds.destSiteId(), ds.destBodyId(), w.tick,
                                 Transit.PENDING_ARRIVAL_TICK, Transit.snapshot(ds.manifest()));
+    }
+
+    // ===== Supply routes (Plan 12 §5) =====
+
+    private static void applySetRoute(World w, SetRouteCommand sr) {
+        Ship s = w.findShip(sr.shipId());
+        if (s == null) throw new CommandRejectedException("No such ship: " + sr.shipId());
+        String why = whyNotRoute(w, s, sr.awaySiteId(), sr.outbound(), sr.inbound());
+        if (why != null) throw new CommandRejectedException(why);
+        s.route = new Route(s.currentSiteId, sr.awaySiteId(), sr.outbound(), sr.inbound(),
+            sr.leave() == null ? Route.LeaveRule.WHEN_FULL : sr.leave());
+        s.routeLeg = Route.Leg.OUTBOUND;
+        s.routeHalt = null;
+        s.tripsCompleted = 0;
+        TransitPhase.startLoading(w, s);
+    }
+
+    /**
+     * Why {@code s} can't start a route to {@code awaySiteId} with these manifests, or null if it
+     * can. The dispatch dialog asks too, so the player sees the problem before confirming.
+     */
+    public static String whyNotRoute(World w, Ship s, String awaySiteId,
+                                     java.util.Map<Resource, Double> outbound, java.util.Map<Resource, Double> inbound) {
+        if (s.shipClass != ShipClass.HAULER && s.shipClass != ShipClass.TANKER)
+            return "Only haulers and tankers can run supply routes";
+        if (s.route != null) return s.name + " already runs a route; stop it first";
+        if (s.state != ShipState.IDLE || s.currentSiteId == null || s.orbitingBodyId != null)
+            return s.name + " must be docked and idle at a colony to start a route";
+        Site home = w.findSite(s.currentSiteId);
+        Site away = awaySiteId == null ? null : w.findSite(awaySiteId);
+        if (home == null) return s.name + " must be docked and idle at a colony to start a route";
+        if (away == null) return "A route's far end must be a colony";
+        if (away.id.equals(home.id)) return "Pick another colony for the far end of the route";
+        String over = cargoOverflow(s, outbound == null ? java.util.Map.of() : outbound);
+        if (over != null) return over;
+        over = cargoOverflow(s, inbound == null ? java.util.Map.of() : inbound);
+        if (over != null) return over.replace("Manifest", "Return manifest");
+        return roundTripShortfall(w, s, home, away, outbound, inbound);
+    }
+
+    /** Fuel value of a round trip from home to away and back, estimated for a ship leaving now. */
+    public static double roundTripEstimate(World w, ShipClass c, Site home, Site away,
+                                           java.util.Map<Resource, Double> outbound, java.util.Map<Resource, Double> inbound) {
+        double out = TransitPhase.estimateFuelBodies(w, c, mass(outbound), home.bodyId, away.bodyId, w.tick);
+        long there = TransitPhase.estimateArrival(w, c, home.bodyId, away.bodyId, w.tick);
+        double back = TransitPhase.estimateFuelBodies(w, c, mass(inbound), away.bodyId, home.bodyId, there);
+        return out + back;
+    }
+
+    private static String roundTripShortfall(World w, Ship s, Site home, Site away,
+                                             java.util.Map<Resource, Double> outbound, java.util.Map<Resource, Double> inbound) {
+        double need = roundTripEstimate(w, s.shipClass, home, away, outbound, inbound);
+        java.util.Map<Resource, Double> left = new java.util.EnumMap<>(Resource.class);
+        for (Resource r : Fuels.ALL) {
+            Double m = outbound == null ? null : outbound.get(r);
+            left.put(r, Math.max(0.0, home.stockpile.getOrDefault(r, 0.0) - (m == null ? 0.0 : m)));
+        }
+        double have = s.fuelValue() + Fuels.valueOf(left);
+        if (have + 1e-9 >= need) return null;
+        return String.format("Not enough fuel at %s for the round trip: need ≈%.0f, have %.0f",
+                             home.name, need, have);
+    }
+
+    private static double mass(java.util.Map<Resource, Double> m) {
+        double t = 0;
+        if (m != null) for (Double v : m.values()) if (v != null && v > 0) t += v;
+        return t;
+    }
+
+    private static void applyStopRoute(World w, StopRouteCommand st) {
+        Ship s = w.findShip(st.shipId());
+        if (s == null) throw new CommandRejectedException("No such ship: " + st.shipId());
+        if (s.route == null) throw new CommandRejectedException(s.name + " has no route");
+        s.route = null;
+        s.routeHalt = null;
+        s.loadingDays = 0;
+        if (s.state == ShipState.LOADING) {
+            // Hand the load back as far as storage allows; what doesn't fit stays aboard.
+            Site at = w.findSite(s.currentSiteId);
+            if (at != null) {
+                for (var entry : new java.util.EnumMap<>(s.cargo).entrySet()) {
+                    double back = at.accept(entry.getKey(), entry.getValue());
+                    s.cargo.put(entry.getKey(), entry.getValue() - back > 1e-9 ? entry.getValue() - back : 0.0);
+                }
+            }
+            s.state = ShipState.IDLE;
+            s.transit = null;
+        }
+        // In transit or unloading: the leg finishes as a one-way trip and the ship idles.
+    }
+
+    private static void applyResumeRoute(World w, ResumeRouteCommand rr) {
+        Ship s = w.findShip(rr.shipId());
+        if (s == null) throw new CommandRejectedException("No such ship: " + rr.shipId());
+        if (s.route == null) throw new CommandRejectedException(s.name + " has no route");
+        if (s.routeHalt == null) throw new CommandRejectedException(s.name + "'s route is running");
+        if (s.state != ShipState.IDLE || !s.route.loadAt(s.routeLeg).equals(s.currentSiteId))
+            throw new CommandRejectedException(s.name + " isn't where its route left off");
+        s.routeHalt = null;
+        TransitPhase.startLoading(w, s);
     }
 
     /** Why {@code s} can't hold {@code manifest}, or null if it fits. */

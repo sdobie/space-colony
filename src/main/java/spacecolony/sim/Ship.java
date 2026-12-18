@@ -30,6 +30,16 @@ public class Ship {
     public final Map<Resource, Double> cargo = new EnumMap<>(Resource.class);
     /** Fuel aboard, per fuel (Plan 10): HYDROGEN and SYNFUEL. */
     public final Map<Resource, Double> tank = new EnumMap<>(Resource.class);
+    /** Standing supply route (Plan 12 §5), or null. Only haulers and tankers have one. */
+    public Route route;
+    /** The leg the ship is loading for, flying or delivering on. */
+    public Route.Leg routeLeg = Route.Leg.OUTBOUND;
+    /** Why the route stopped itself (the ship waits docked), or null while it runs. */
+    public String routeHalt;
+    /** Round trips finished on the current route. */
+    public int tripsCompleted;
+    /** Days spent loading the current leg, for {@link Route.LeaveRule#AFTER_5_DAYS}. */
+    public int loadingDays;
 
     public Ship(String id, String name, ShipClass shipClass, String homeSiteId) {
         this.id = id;

@@ -19,5 +19,7 @@ public enum EventKind {
     /** A colony is about to run out of FOOD or WATER (Plan 12 §4.2). */
     SUPPLY_WARNING,
     /** A ship on a supply route stopped itself, e.g. short of fuel (Plan 12 §5.4). */
-    ROUTE_HALTED
+    ROUTE_HALTED,
+    /** A route ship found its destination's storage full and kept the rest aboard (Plan 12 §5.2). */
+    STORAGE_FULL
 }

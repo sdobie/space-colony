@@ -7,6 +7,7 @@ import spacecolony.sim.EventSeverity;
 import spacecolony.sim.Fuels;
 import spacecolony.sim.OrbitalGeometry;
 import spacecolony.sim.Resource;
+import spacecolony.sim.Route;
 import spacecolony.sim.Ship;
 import spacecolony.sim.ShipClass;
 import spacecolony.sim.ShipState;
@@ -77,16 +78,36 @@ public final class TransitPhase {
                     }
                     if (s.cargo.getOrDefault(r, 0.0) + 1e-9 < target) filled = false;
                 }
+                if (s.route != null) {
+                    s.loadingDays++;
+                    if (s.route.leave() == Route.LeaveRule.AFTER_5_DAYS && s.loadingDays >= Route.WAIT_DAYS) filled = true;
+                }
                 if (filled) {
                     // Compute transit and depart.
                     long depart = w.tick;
                     long arrival = computeArrivalTick(w, s, depart);
                     double cost = fuelCostBetweenBodies(w, s.shipClass, s.cargoMass(),
                         origin.bodyId, s.transit.destBody(w), depart, arrival);
-                    if (s.fuelValue() < cost) {
+                    // A route ship leaving home also takes fuel for the way back (Plan 12 §5.2).
+                    double want = cost + returnFuel(w, s, origin, arrival);
+                    if (s.fuelValue() < want) {
                         // Draw this trip's shortfall from the origin's fuel, hydrogen first (after
                         // the manifest loaded, so shipped fuel is taken first).
-                        drawFuel(origin, s, cost - s.fuelValue());
+                        drawFuel(origin, s, want - s.fuelValue());
+                    }
+                    if (s.fuelValue() + 1e-9 < cost && s.route != null) {
+                        // A route ship halts with its load aboard and waits to be resumed (§5.4).
+                        Site to = w.findSite(s.transit.destSiteId());
+                        String toName = to != null ? to.name : s.transit.destSiteId();
+                        String trip = s.routeLeg == Route.Leg.INBOUND ? "the trip home" : "the trip to " + toName;
+                        s.routeHalt = String.format("not enough fuel for %s (need ≈%.0f, have %.0f)",
+                                                    trip, cost, s.fuelValue());
+                        s.state = ShipState.IDLE;
+                        s.transit = null;
+                        w.emit(new Event(w.tick, EventSeverity.WARNING, EventKind.ROUTE_HALTED,
+                            "Route halted: " + s.name + " at " + origin.name + ", " + s.routeHalt,
+                            origin.bodyId, origin.id, s.id));
+                        continue;
                     }
                     if (s.fuelValue() + 1e-9 < cost) {
                         // Return cargo to origin as far as storage allows; the rest stays aboard
@@ -129,8 +150,11 @@ public final class TransitPhase {
                 Site dest = w.findSite(s.currentSiteId);
                 if (dest == null) continue;
                 boolean empty = true;
+                boolean movedAny = false;
+                // A route ship keeps aboard what its next leg carries anyway (Plan 12 §5.2).
+                Map<Resource, Double> keep = s.route != null ? s.route.manifest(Route.other(s.routeLeg)) : Map.of();
                 for (Resource r : Resource.values()) {
-                    double in = s.cargo.getOrDefault(r, 0.0);
+                    double in = s.cargo.getOrDefault(r, 0.0) - Math.min(s.cargo.getOrDefault(r, 0.0), keep.getOrDefault(r, 0.0));
                     if (in <= 1e-9) continue;
                     // Stop at the destination's storage cap; the rest waits aboard until
                     // there's room (unloading past the cap would be clipped away next tick).
@@ -139,12 +163,25 @@ public final class TransitPhase {
                     double move = Math.min(LOAD_RATE, Math.min(in, room));
                     s.cargo.merge(r, -move, Double::sum);
                     dest.stockpile.merge(r, move, Double::sum);
-                    if (move > 0) ship(dest, s, Shipping.Kind.UNLOADING, r, move);
-                    if (s.cargo.getOrDefault(r, 0.0) > 1e-9) empty = false;
+                    if (move > 0) { ship(dest, s, Shipping.Kind.UNLOADING, r, move); movedAny = true; }
+                    if (in - move > 1e-9) empty = false;
+                }
+                if (!empty && !movedAny && s.route != null) {
+                    // Storage is full: keep the rest aboard for the next visit rather than wait forever.
+                    Map<Resource, Double> left = new java.util.EnumMap<>(Resource.class);
+                    for (Resource r : Resource.values()) {
+                        double extra = s.cargo.getOrDefault(r, 0.0) - Math.min(s.cargo.getOrDefault(r, 0.0), keep.getOrDefault(r, 0.0));
+                        if (extra > 1e-9) left.put(r, extra);
+                    }
+                    w.emit(new Event(w.tick, EventSeverity.WARNING, EventKind.STORAGE_FULL,
+                        s.name + " couldn't unload " + amounts(left) + " at " + dest.name + " (storage full)",
+                        dest.bodyId, dest.id, s.id));
+                    empty = true;
                 }
                 if (empty) {
                     s.state = ShipState.IDLE;
                     s.transit = null;
+                    if (s.route != null) nextLeg(w, s);
                 }
             }
         }
@@ -195,6 +232,56 @@ public final class TransitPhase {
         }
         if (parts.size() <= 1) return String.join("", parts);
         return String.join(", ", parts.subList(0, parts.size() - 1)) + " and " + parts.get(parts.size() - 1);
+    }
+
+    /** Extra on the estimated fuel for a route's way back, taken at home (Plan 12 §5.2). */
+    public static final double RETURN_FUEL_MARGIN = 1.25;
+
+    /** A route ship has delivered its leg: count a round trip on arriving home, then load the next leg. */
+    private static void nextLeg(World w, Ship s) {
+        if (s.routeLeg == Route.Leg.INBOUND) {
+            s.tripsCompleted++;
+            w.goals.bump(spacecolony.sim.GoalState.ROUTE_TRIPS);
+        }
+        s.routeLeg = Route.other(s.routeLeg);
+        if (!s.route.loadAt(s.routeLeg).equals(s.currentSiteId)) {
+            // Shouldn't happen: the ship is not at the colony its next leg starts from.
+            s.routeHalt = "not at " + s.route.loadAt(s.routeLeg);
+            return;
+        }
+        startLoading(w, s);
+    }
+
+    /**
+     * Fuel a route ship leaving home takes for the way back, estimated for the inbound manifest
+     * from its arrival; 0 for any other trip.
+     */
+    private static double returnFuel(World w, Ship s, Site origin, long arrival) {
+        if (s.route == null || s.routeLeg != Route.Leg.OUTBOUND) return 0.0;
+        Site away = w.findSite(s.route.awaySiteId());
+        if (away == null) return 0.0;
+        // The ship leaves away only after loading there, when the bodies have moved on: allow a margin.
+        return RETURN_FUEL_MARGIN
+            * estimateFuelBodies(w, s.shipClass, Route.mass(s.route.inbound()), away.bodyId, origin.bodyId, arrival);
+    }
+
+    /** Arrival tick of a trip from one body to another leaving at {@code depart}, as the transit math gives it. */
+    public static long estimateArrival(World w, ShipClass c, String originBodyId, String destBodyId, long depart) {
+        Transit planned = new Transit(null, null, destBodyId, depart, Transit.PENDING_ARRIVAL_TICK,
+                                      Map.of(), originBodyId);
+        return arrivalTick(w, c, planned, depart);
+    }
+
+    /**
+     * Starts a route ship loading its current leg at the colony it is docked at (Plan 12 §5.2):
+     * the same LOADING state and manifest-on-transit a dispatch uses.
+     */
+    public static void startLoading(World w, Ship s) {
+        Route r = s.route;
+        s.state = ShipState.LOADING;
+        s.loadingDays = 0;
+        s.transit = new Transit(s.currentSiteId, r.deliverTo(s.routeLeg), null, w.tick,
+                                Transit.PENDING_ARRIVAL_TICK, Transit.snapshot(r.manifest(s.routeLeg)));
     }
 
     /** The message for a trip of {@code cost} that {@code s}'s tank can't cover. */
