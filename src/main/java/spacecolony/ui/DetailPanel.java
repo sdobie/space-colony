@@ -235,9 +235,9 @@ public class DetailPanel extends JPanel {
             return;
         }
         addLabel(orbiting != null ? "Orbiting " + orbiting.name : "State: " + s.state, UiColors.FOREGROUND_DIM);
-        if (s.currentSiteId != null) addLabel("At: " + s.currentSiteId, UiColors.FOREGROUND_DIM);
+        if (s.currentSiteId != null) addLabel("At: " + siteName(engine.world(), s.currentSiteId), UiColors.FOREGROUND_DIM);
         if (s.transit != null && s.state == ShipState.IN_TRANSIT) {
-            String dest = s.transit.destSiteId();
+            String dest = s.transit.destSiteId() == null ? null : siteName(engine.world(), s.transit.destSiteId());
             if (dest == null) {
                 Body b = engine.world().findBody(s.transit.destBodyId());
                 dest = (b != null ? b.name : s.transit.destBodyId()) + " (unsettled)";
@@ -291,9 +291,12 @@ public class DetailPanel extends JPanel {
         World w = engine.world();
         content.add(Box.createVerticalStrut(6));
         addLabel("Supply route", UiColors.INFO);
-        for (String line : routeLines(w, s)) content.add(wrappingText(line, UiColors.FOREGROUND_DIM, null));
+        // Labels, not wrapping text areas: a text area in this box column takes a share of the
+        // spare height and centres itself, which spreads the lines down the panel.
+        for (String line : routeLines(w, s)) addLabel(line, UiColors.FOREGROUND_DIM);
         if (s.routeHalt != null)
-            content.add(wrappingText("Halted: " + s.routeHalt, UiColors.WARNING, null));
+            addLabel("<html><body style='width:270px'>Halted: " + s.routeHalt.replace("<", "&lt;") + "</body></html>",
+                     UiColors.WARNING);
         content.add(Box.createVerticalStrut(6));
         JButton stop = new JButton("Stop route");
         stop.setName(TARGET_STOP_ROUTE);

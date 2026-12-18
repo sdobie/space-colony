@@ -142,8 +142,7 @@ public final class TransitPhase {
                     s.currentSiteId = null;
                     s.state = ShipState.IN_TRANSIT;
                     w.emit(new Event(w.tick, EventSeverity.INFO, EventKind.SHIP_DEPARTED,
-                        "Ship " + s.name + " departed for "
-                            + (s.transit.destSiteId() != null ? s.transit.destSiteId() : s.transit.destBodyId()),
+                        "Ship " + s.name + " departed for " + placeName(w, s.transit.destSiteId(), s.transit.destBodyId()),
                         null, null, s.id));
                 }
             } else if (s.state == ShipState.UNLOADING) {
@@ -216,9 +215,8 @@ public final class TransitPhase {
         s.orbitingBodyId = null;
         s.currentSiteId = null;
         s.state = ShipState.IN_TRANSIT;
-        Body db = w.findBody(destBody);
         w.emit(new Event(depart, EventSeverity.INFO, EventKind.SHIP_DEPARTED,
-            "Ship " + s.name + " departed for " + (destSiteId != null ? destSiteId : (db != null ? db.name : destBody)),
+            "Ship " + s.name + " departed for " + placeName(w, destSiteId, destBody),
             null, null, s.id));
         return null;
     }
@@ -282,6 +280,16 @@ public final class TransitPhase {
         s.loadingDays = 0;
         s.transit = new Transit(s.currentSiteId, r.deliverTo(s.routeLeg), null, w.tick,
                                 Transit.PENDING_ARRIVAL_TICK, Transit.snapshot(r.manifest(s.routeLeg)));
+    }
+
+    /** A destination as the player knows it: the colony's or body's name, else its id. */
+    static String placeName(World w, String siteId, String bodyId) {
+        if (siteId != null) {
+            Site site = w.findSite(siteId);
+            return site != null ? site.name : siteId;
+        }
+        Body b = bodyId == null ? null : w.findBody(bodyId);
+        return b != null ? b.name : String.valueOf(bodyId);
     }
 
     /** The message for a trip of {@code cost} that {@code s}'s tank can't cover. */

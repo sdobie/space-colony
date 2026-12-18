@@ -163,3 +163,12 @@ tasks.register<JavaExec>("shipsAndFuelShot") {
     mainClass = "spacecolony.playtest.ShipsAndFuelDriver"
     jvmArgs("-ea")
 }
+
+/** Plan 12: days-left gauges, Next goal, auto-pause, supply routes, electrolysis plant. */
+tasks.register<JavaExec>("funAndFlowShot") {
+    group = "verification"
+    description = "Screenshot days-left gauges, the Next goal readout, a supply route and the electrolysis plant."
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass = "spacecolony.playtest.FunAndFlowDriver"
+    jvmArgs("-ea")
+}
