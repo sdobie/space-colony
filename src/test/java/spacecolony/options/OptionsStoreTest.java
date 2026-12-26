@@ -50,4 +50,22 @@ class OptionsStoreTest {
             System.clearProperty(OptionsStore.FILE_PROPERTY);
         }
     }
+
+    @Test void autoPause_roundTrips_includingNone(@TempDir Path dir) throws Exception {
+        OptionsStore store = new OptionsStore(dir.resolve("options.properties"));
+        Options all = Options.DEFAULTS.withAutoPause(java.util.EnumSet.allOf(spacecolony.engine.AutoPauseGroup.class));
+        store.save(all);
+        assertEquals(all, store.load());
+        Options none = Options.DEFAULTS.withAutoPause(java.util.Set.of());
+        store.save(none);
+        assertEquals(java.util.Set.of(), store.load().autoPause());
+    }
+
+    @Test void autoPause_missingOrBad_givesDefaults(@TempDir Path dir) throws Exception {
+        Path f = dir.resolve("options.properties");
+        Files.writeString(f, "gameplay.autosaveMinutes=5\n");
+        assertEquals(spacecolony.engine.AutoPauseGroup.DEFAULTS, new OptionsStore(f).load().autoPause());
+        Files.writeString(f, "gameplay.autoPause=SHORTAGE,SOMETIMES\n");
+        assertEquals(spacecolony.engine.AutoPauseGroup.DEFAULTS, new OptionsStore(f).load().autoPause());
+    }
 }

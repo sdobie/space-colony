@@ -1,5 +1,7 @@
 package spacecolony.ui.dialogs;
 
+import spacecolony.engine.AutoPauseGroup;
+
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.FlowLayout;
@@ -47,6 +49,8 @@ public final class OptionsDialog extends JPanel {
     private final JComboBox<Integer> autosave = combo(Options.AUTOSAVE_MINUTES,
         m -> m == 0 ? "Off" : "Every " + m + " minutes");
     private final JCheckBox confirmQuit = new JCheckBox("Confirm before quitting");
+    /** One per {@link AutoPauseGroup}, in its order (Plan 12 §4.3). */
+    final java.util.Map<AutoPauseGroup, JCheckBox> pauseWhen = new java.util.EnumMap<>(AutoPauseGroup.class);
     private final JCheckBox showSplash = new JCheckBox("Show splash screen");
     private final JCheckBox startMaximized = new JCheckBox("Start maximized");
     private final JComboBox<Integer> uiScale = combo(Options.UI_SCALES,
@@ -64,6 +68,12 @@ public final class OptionsDialog extends JPanel {
         row(gameplay, 0, "Starting speed:", startSpeed);
         row(gameplay, 1, "Autosave:", autosave);
         row(gameplay, 2, null, confirmQuit);
+        int y = 3;
+        for (AutoPauseGroup g : AutoPauseGroup.values()) {
+            JCheckBox box = new JCheckBox(g.label());
+            pauseWhen.put(g, box);
+            row(gameplay, y++, y == 4 ? "Pause when…" : null, box);
+        }
         tabs.addTab("Gameplay", gameplay);
 
         JPanel display = form();
@@ -135,13 +145,20 @@ public final class OptionsDialog extends JPanel {
         uiScale.setSelectedItem(o.uiScalePercent());
         startInDebug.setSelected(o.startInDebug());
         logLevel.setSelectedItem(o.logLevel());
+        pauseWhen.forEach((g, box) -> box.setSelected(o.autoPause().contains(g)));
     }
 
     Options collect() {
         return new Options((Speed) startSpeed.getSelectedItem(), (Integer) autosave.getSelectedItem(),
             confirmQuit.isSelected(), showSplash.isSelected(), startMaximized.isSelected(),
             (Integer) uiScale.getSelectedItem(), startInDebug.isSelected(),
-            (Level) logLevel.getSelectedItem(), tutorialCompleted);
+            (Level) logLevel.getSelectedItem(), tutorialCompleted, pausing());
+    }
+
+    private java.util.Set<AutoPauseGroup> pausing() {
+        java.util.Set<AutoPauseGroup> out = java.util.EnumSet.noneOf(AutoPauseGroup.class);
+        pauseWhen.forEach((g, box) -> { if (box.isSelected()) out.add(g); });
+        return out;
     }
 
     JComboBox<Integer> autosaveCombo() { return autosave; }

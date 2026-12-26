@@ -4,4 +4,5 @@ public sealed interface Command
     permits BuildSiteCommand, BuildBuildingCommand, BuildShipCommand,
             DispatchShipCommand, RetireShipCommand, QueueResearchCommand,
             SetRandomEventsCommand, UpgradeBuildingCommand, RepairBuildingCommand,
-            CancelConstructionCommand, DemolishBuildingCommand {}
+            CancelConstructionCommand, DemolishBuildingCommand,
+            SetRouteCommand, StopRouteCommand, ResumeRouteCommand {}

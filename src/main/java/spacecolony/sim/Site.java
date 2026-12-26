@@ -31,6 +31,8 @@ public class Site {
      */
     public int dustDays;
     public double dustFactor = 1.0;
+    /** FOOD and WATER already warned about as running short (Plan 12 §4.2); saved. */
+    public final java.util.EnumSet<Resource> supplyWarned = java.util.EnumSet.noneOf(Resource.class);
     /** Yesterday's itemised economy; not saved, so null until the first tick after a load. */
     public DayReport lastDay;
 
@@ -48,6 +50,20 @@ public class Site {
             stockpileCap.put(r, 1000.0);
             productionRateCache.put(r, 0.0);
         }
+    }
+
+    /**
+     * Adds up to {@code amount} of {@code r} to the stockpile, no further than its cap, and
+     * returns how much went in (Plan 12 §3.4): goods handed back from a ship never overfill
+     * storage only to be clipped away unseen.
+     */
+    public double accept(Resource r, double amount) {
+        if (amount <= 0) return 0.0;
+        double have = stockpile.getOrDefault(r, 0.0);
+        double room = Math.max(0.0, stockpileCap.getOrDefault(r, 1000.0) - have);
+        double in = Math.min(amount, room);
+        if (in > 0) stockpile.put(r, have + in);
+        return in;
     }
 
     /** Appends {@code b}, giving it the next free id if it has none. */

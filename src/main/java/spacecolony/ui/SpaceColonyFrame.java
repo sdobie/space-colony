@@ -86,9 +86,13 @@ public class SpaceColonyFrame extends JFrame {
             }
             @Override public void toast(String text) { topBar.toast(text); }
         }, hooks.exit(), hooks.mainMenu(), () -> hooks.options().get().confirmQuit());
-        session.addModeListener(m -> setTitle(m == GameSession.Mode.TUTORIAL ? TITLE + " — Tutorial" : TITLE));
+        session.addModeListener(m -> {
+            setTitle(m == GameSession.Mode.TUTORIAL ? TITLE + " — Tutorial" : TITLE);
+            applyAutoPause();
+        });
         this.autosave = new AutosaveTimer(session);
         autosave.setMinutes(hooks.options().get().autosaveMinutes());
+        applyAutoPause();
         addWindowListener(new WindowAdapter() {
             @Override public void windowClosing(WindowEvent e) { session.quit(); }
         });
@@ -138,8 +142,15 @@ public class SpaceColonyFrame extends JFrame {
         if (updated == null) return;
         hooks.saveOptions().accept(updated);
         autosave.setMinutes(updated.autosaveMinutes());
+        applyAutoPause();
         DebugLogging.Installed logging = DebugLogging.current();
         if (logging != null) logging.setLevel(updated.logLevel());
+    }
+
+    /** The player's auto-pause choices, or none while the tutorial runs (Plan 12 §4.3). */
+    private void applyAutoPause() {
+        boolean tutorial = session.mode() == GameSession.Mode.TUTORIAL;
+        engine.autoPause().setGroups(tutorial ? java.util.Set.of() : hooks.options().get().autoPause());
     }
 
     /** Stops the game's timers and closes the window (Main Menu and tests). */

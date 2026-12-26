@@ -30,6 +30,8 @@ class ResearchTechEffectsTest {
     private static long ticksToComplete(String target, String... preResearched) {
         World w = WorldGenerator.generate(1L);
         for (String id : preResearched) w.tech.researched.add(id);
+        // Goal rewards add research points (Plan 12's first-research goal); keep them out of the timing.
+        GoalCatalog.all().forEach(g -> w.goals.achieved.add(g.id()));
         // Drop a research lab on Earth Hub.
         w.findSite("site-earth-hub").buildings.add(new Building(BuildingType.RESEARCH_LAB, 1));
         Simulator sim = new Simulator();

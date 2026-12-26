@@ -32,6 +32,7 @@ public final class OptionsStore {
     static final String START_IN_DEBUG = "developer.startInDebug";
     static final String LOG_LEVEL = "developer.logLevel";
     static final String TUTORIAL_COMPLETED = "progress.tutorialCompleted";
+    static final String AUTO_PAUSE = "gameplay.autoPause";
 
     private static final List<Boolean> BOOLS = List.of(false, true);
 
@@ -68,7 +69,8 @@ public final class OptionsStore {
             pick(p, UI_SCALE, Options.UI_SCALES, Integer::valueOf, d.uiScalePercent()),
             pick(p, START_IN_DEBUG, BOOLS, OptionsStore::parseBool, d.startInDebug()),
             pick(p, LOG_LEVEL, Options.LOG_LEVELS, Level::parse, d.logLevel()),
-            pick(p, TUTORIAL_COMPLETED, BOOLS, OptionsStore::parseBool, d.tutorialCompleted()));
+            pick(p, TUTORIAL_COMPLETED, BOOLS, OptionsStore::parseBool, d.tutorialCompleted()),
+            autoPause(p.getProperty(AUTO_PAUSE), d.autoPause()));
     }
 
     /** Writes atomically (a temp file moved into place), creating the directory if needed. */
@@ -83,6 +85,7 @@ public final class OptionsStore {
         p.setProperty(START_IN_DEBUG, Boolean.toString(o.startInDebug()));
         p.setProperty(LOG_LEVEL, o.logLevel().getName());
         p.setProperty(TUTORIAL_COMPLETED, Boolean.toString(o.tutorialCompleted()));
+        p.setProperty(AUTO_PAUSE, String.join(",", o.autoPause().stream().map(Enum::name).toList()));
         Path dir = file.toAbsolutePath().getParent();
         if (dir != null) Files.createDirectories(dir);
         Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
@@ -103,6 +106,24 @@ public final class OptionsStore {
         }
         LOG.warning(() -> "Ignoring option " + key + "=" + raw + "; using " + fallback);
         return fallback;
+    }
+
+    /** "SHORTAGE,DISASTER" (empty means never pause); a missing or unreadable value keeps the default. */
+    private static java.util.Set<spacecolony.engine.AutoPauseGroup> autoPause(
+            String raw, java.util.Set<spacecolony.engine.AutoPauseGroup> fallback) {
+        if (raw == null) return fallback;
+        var out = java.util.EnumSet.noneOf(spacecolony.engine.AutoPauseGroup.class);
+        for (String part : raw.split(",")) {
+            String t = part.trim();
+            if (t.isEmpty()) continue;
+            try {
+                out.add(spacecolony.engine.AutoPauseGroup.valueOf(t));
+            } catch (IllegalArgumentException e) {
+                LOG.warning(() -> "Ignoring option " + AUTO_PAUSE + "=" + raw + "; using " + fallback);
+                return fallback;
+            }
+        }
+        return out;
     }
 
     private static Boolean parseBool(String s) {

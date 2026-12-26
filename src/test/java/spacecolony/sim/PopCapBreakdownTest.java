@@ -15,12 +15,12 @@ class PopCapBreakdownTest {
         return t;
     }
 
-    @Test void l1_noTech()        { assertEquals(300,  PopCapBreakdown.of(site(200, 1), tech()).cap()); }
-    @Test void l1l1_noTech()      { assertEquals(400,  PopCapBreakdown.of(site(200, 1, 1), tech()).cap()); }
-    @Test void l1_mgmtI()         { assertEquals(360,  PopCapBreakdown.of(site(200, 1), tech("colony-mgmt-i")).cap()); }
-    @Test void l1_bothMgmt()      { assertEquals(468,  PopCapBreakdown.of(site(200, 1), tech("colony-mgmt-i", "colony-mgmt-ii")).cap()); }
-    @Test void l1l2l1_bothMgmt()  { assertEquals(936,  PopCapBreakdown.of(site(200, 1, 2, 1), tech("colony-mgmt-i", "colony-mgmt-ii")).cap()); }
-    @Test void colonizer_l1l2l1() { assertEquals(780,  PopCapBreakdown.of(site(100, 1, 2, 1), tech("colony-mgmt-i", "colony-mgmt-ii")).cap()); }
+    @Test void l1_noTech()        { assertEquals(350,  PopCapBreakdown.of(site(200, 1), tech()).cap()); }
+    @Test void l1l1_noTech()      { assertEquals(500,  PopCapBreakdown.of(site(200, 1, 1), tech()).cap()); }
+    @Test void l1_mgmtI()         { assertEquals(420,  PopCapBreakdown.of(site(200, 1), tech("colony-mgmt-i")).cap()); }
+    @Test void l1_bothMgmt()      { assertEquals(546,  PopCapBreakdown.of(site(200, 1), tech("colony-mgmt-i", "colony-mgmt-ii")).cap()); }
+    @Test void l1l2l1_bothMgmt()  { assertEquals(1248,  PopCapBreakdown.of(site(200, 1, 2, 1), tech("colony-mgmt-i", "colony-mgmt-ii")).cap()); }
+    @Test void colonizer_l1l2l1() { assertEquals(1092,  PopCapBreakdown.of(site(100, 1, 2, 1), tech("colony-mgmt-i", "colony-mgmt-ii")).cap()); }
 
     @Test
     void components_areExposed() {
@@ -29,7 +29,7 @@ class PopCapBreakdownTest {
         s.buildings.get(1).enabled = false;
         PopCapBreakdown b = PopCapBreakdown.of(s, tech("colony-mgmt-i"));
         assertEquals(200, b.siteBase());
-        assertEquals(200, b.habitatBoost());   // disabled L1 excluded
+        assertEquals(300, b.habitatBoost());   // disabled L1 excluded
         assertEquals(1.2, b.techMultiplier(), 1e-12);
     }
 }

@@ -1,7 +1,7 @@
 # Plan 12 — Fun and Flow: Balance Fixes, Supply Warnings, Supply Routes, Early Goals
 
 **Date:** 2026-12-13
-**Status:** Design (awaiting Steve's approval)
+**Status:** Implemented (Plan 12) with the §9.3 defaults (save schema v7). Deviations: a route ship takes 1.25 × the estimated return-trip fuel at home, because the estimate ran slightly short; two new event kinds, CARGO_LOST (a retired ship's goods that don't fit) and STORAGE_FULL (a route ship that can't unload, which does not pause the game); supply warnings are checked before the day's population change, so an empty outpost that gains its first colonist doesn't warn; auto-pause lives in the engine (`engine.AutoPause`) rather than a listener, and the tutorial turns it off; ship messages and the ship panel now name colonies rather than show their ids. Play-tester finding: routes start and earn Supply Line, but the hub's HYDROGEN runs low by day ~450 and most routes then halt for fuel; the electrolysis plant rarely helps because the hub refines all its ICE into WATER.
 **Project root:** `/Users/steve/projects/space-colony/`
 **Predecessor:** Plans 1–11 merged to `main` (last: PR #50, 34b3486). Save schema is v6.
 **Source spec:** `2026-05-03-space-colony-game-design.md` §2 (loops), §3.6 (resources), §3.7 (ships), §3.9 (goals).

@@ -116,6 +116,18 @@ public class SystemMapPanel extends JPanel {
             g2.drawOval(parent[0] - r, parent[1] - r, r * 2, r * 2);
         }
 
+        // Supply routes (Plan 12 §5.5): faint dashed lines between the two colonies' bodies.
+        lastRoutes = routeSegments(cx, cy);
+        java.awt.Stroke before = g2.getStroke();
+        g2.setStroke(new java.awt.BasicStroke(1.2f, java.awt.BasicStroke.CAP_BUTT, java.awt.BasicStroke.JOIN_MITER,
+            10f, new float[] {6f, 5f}, 0f));
+        for (RouteSegment r : lastRoutes) {
+            g2.setColor(new Color(UiColors.SHIP_DOT.getRed(), UiColors.SHIP_DOT.getGreen(), UiColors.SHIP_DOT.getBlue(),
+                r.ship().routeHalt != null ? 70 : 110));
+            g2.drawLine(r.x1(), r.y1(), r.x2(), r.y2());
+        }
+        g2.setStroke(before);
+
         // Bodies
         Selection sel = engine.selection();
         List<Rectangle> occupied = new ArrayList<>();
@@ -221,7 +233,43 @@ public class SystemMapPanel extends JPanel {
 
     @Override public String getToolTipText(MouseEvent e) {
         Badge b = badgeAt(e.getX(), e.getY());
-        return b == null ? null : b.spec().tooltip();
+        if (b != null) return b.spec().tooltip();
+        RouteSegment r = routeAt(e.getX(), e.getY());
+        return r == null ? null : routeTip(r.ship());
+    }
+
+    /** One ship's route as last painted, between its two colonies' bodies. */
+    record RouteSegment(Ship ship, int x1, int y1, int x2, int y2) {}
+
+    private List<RouteSegment> lastRoutes = List.of();
+
+    List<RouteSegment> routes() { return lastRoutes; }
+
+    List<RouteSegment> routeSegments(int cx, int cy) {
+        var w = engine.world();
+        List<RouteSegment> out = new ArrayList<>();
+        for (Ship ship : w.ships) {
+            if (ship.route == null) continue;
+            Site home = w.findSite(ship.route.homeSiteId()), away = w.findSite(ship.route.awaySiteId());
+            if (home == null || away == null || home.bodyId.equals(away.bodyId)) continue;
+            int[] a = screenPoint(home.bodyId, w.tick, cx, cy);
+            int[] b = screenPoint(away.bodyId, w.tick, cx, cy);
+            out.add(new RouteSegment(ship, a[0], a[1], b[0], b[1]));
+        }
+        return out;
+    }
+
+    /** The route line within 4 pixels of (x, y) as last painted, or null. */
+    RouteSegment routeAt(int x, int y) {
+        for (RouteSegment r : lastRoutes)
+            if (java.awt.geom.Line2D.ptSegDist(r.x1(), r.y1(), r.x2(), r.y2(), x, y) <= 4) return r;
+        return null;
+    }
+
+    /** "Mule's supply route: Earth Hub ⇄ Mars Base", with "(halted)" when it stopped itself. */
+    String routeTip(Ship s) {
+        return s.name + "'s supply route: " + ColonyListPanel.routeText(engine.world(), s)
+            + (s.routeHalt != null ? " (halted)" : "");
     }
 
     /** On-screen length of a ship in flight, in pixels. */

@@ -19,9 +19,10 @@ class BuildingCatalogTest {
     }
 
     @Test
-    void onlyPowerPlantsDrawNoPower() {
+    void onlyPowerPlantsDrawNoPower_andElectrolysisDrawsDouble() {
         for (BuildingSpec s : BuildingCatalog.all())
-            assertEquals(s.type() == BuildingType.POWER_PLANT ? 0.0 : 2.0, s.powerDrawPerLevel(), s.type().name());
+            assertEquals(s.type() == BuildingType.POWER_PLANT ? 0.0 : s.type() == BuildingType.ELECTROLYZER ? 4.0 : 2.0,
+                s.powerDrawPerLevel(), s.type().name());
     }
 
     @Test

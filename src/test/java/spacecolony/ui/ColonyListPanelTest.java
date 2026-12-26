@@ -74,6 +74,32 @@ class ColonyListPanelTest {
     }
 
     @Test
+    void daysLeft_shownWhenFallingWithin99Days() {
+        World w = earth();
+        Site hub = w.findSite("site-earth-hub");
+        assertTrue(ColonyListPanel.daysLeft(hub, Resource.WATER).isEmpty(), "no day yet");
+        hub.stockpile.put(Resource.WATER, 30.0);   // -0.8 a day
+        new Simulator().advance(w);
+        assertEquals(37, ColonyListPanel.daysLeft(hub, Resource.WATER).getAsInt());
+        assertEquals("WATER 29 / 1000, empty in 37 days", ColonyListPanel.gaugeTip(hub, Resource.WATER));
+        hub.stockpile.put(Resource.WATER, 500.0);
+        new Simulator().advance(w);
+        assertTrue(ColonyListPanel.daysLeft(hub, Resource.WATER).isEmpty(), "over 99 days");
+        hub.stockpile.put(Resource.WATER, 0.0);
+        new Simulator().advance(w);
+        assertEquals(0, ColonyListPanel.daysLeft(hub, Resource.WATER).getAsInt());
+    }
+
+    @Test
+    void daysLeftColours() {
+        assertEquals(UiColors.FOREGROUND_DIM, ColonyListPanel.daysLeftColor(45));
+        assertEquals(UiColors.WARNING, ColonyListPanel.daysLeftColor(30));
+        assertEquals(UiColors.WARNING, ColonyListPanel.daysLeftColor(11));
+        assertEquals(UiColors.ERROR, ColonyListPanel.daysLeftColor(10));
+        assertEquals(UiColors.ERROR, ColonyListPanel.daysLeftColor(0));
+    }
+
+    @Test
     void starvedBuildingIsAmber() {
         World w = earth();
         Site hub = w.findSite("site-earth-hub");
