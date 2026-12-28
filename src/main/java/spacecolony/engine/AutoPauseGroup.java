@@ -9,7 +9,7 @@ public enum AutoPauseGroup {
     SHORTAGE("a colony is about to run short", EnumSet.of(EventKind.SUPPLY_WARNING)),
     DISASTER("disaster strikes", EnumSet.of(EventKind.METEOR_STRIKE, EventKind.SOLAR_FLARE,
         EventKind.EQUIPMENT_FAILURE, EventKind.DISEASE_OUTBREAK, EventKind.ROUTE_HALTED,
-        EventKind.SHIP_OUT_OF_FUEL, EventKind.CARGO_LOST)),
+        EventKind.SHIP_OUT_OF_FUEL, EventKind.CARGO_LOST, EventKind.COLONY_STUCK)),
     FINISHED("something finishes", EnumSet.of(EventKind.SHIP_ARRIVED, EventKind.BUILDING_COMPLETED,
         EventKind.SHIP_COMPLETED, EventKind.RESEARCH_COMPLETED, EventKind.GOAL_ACHIEVED));
 

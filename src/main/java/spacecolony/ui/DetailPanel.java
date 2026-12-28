@@ -25,6 +25,7 @@ import spacecolony.sim.Building;
 import spacecolony.sim.BuildingCatalog;
 import spacecolony.sim.BuildingType;
 import spacecolony.sim.Construction;
+import spacecolony.sim.DeadEnd;
 import spacecolony.sim.PopCapBreakdown;
 import spacecolony.sim.Fuels;
 import spacecolony.sim.Resource;
@@ -180,6 +181,9 @@ public class DetailPanel extends JPanel {
         String dust = dustLine(s);
         if (dust != null) addLabel(dust, UiColors.WARNING)
             .setToolTipText("Dust from a meteor strike dims the sky: farms plant and drink as usual but grow less FOOD");
+        if (DeadEnd.isDeclared(s)) // 225px: see renderRoute
+            addLabel("<html><body style='width:225px'>" + DeadEnd.message(engine.world(), s).replace("<", "&lt;")
+                + "</body></html>", UiColors.WARNING);
         content.add(Box.createVerticalStrut(6));
         if (!s.id.equals(ledgerSiteId)) {
             ledger.collapseAll();

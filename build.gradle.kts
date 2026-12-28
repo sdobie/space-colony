@@ -181,3 +181,11 @@ tasks.register<JavaExec>("routeFuelShot") {
     mainClass = "spacecolony.playtest.RouteFuelDriver"
     jvmArgs("-ea")
 }
+
+tasks.register<JavaExec>("deadEndShot") {
+    group = "verification"
+    description = "Screenshot a stuck Earth Hub with aid coming, a stuck outpost and a demolish warning."
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass = "spacecolony.playtest.DeadEndDriver"
+    jvmArgs("-ea")
+}

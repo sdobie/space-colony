@@ -65,7 +65,8 @@ class AutoPauseTest {
     @Test void groupsCoverTheirKinds() {
         assertTrue(AutoPauseGroup.SHORTAGE.covers(EventKind.SUPPLY_WARNING));
         for (EventKind k : EnumSet.of(EventKind.METEOR_STRIKE, EventKind.SOLAR_FLARE, EventKind.EQUIPMENT_FAILURE,
-                EventKind.DISEASE_OUTBREAK, EventKind.ROUTE_HALTED, EventKind.SHIP_OUT_OF_FUEL))
+                EventKind.DISEASE_OUTBREAK, EventKind.ROUTE_HALTED, EventKind.SHIP_OUT_OF_FUEL,
+                EventKind.COLONY_STUCK))
             assertTrue(AutoPauseGroup.DISASTER.covers(k), k.name());
         for (EventKind k : EnumSet.of(EventKind.SHIP_ARRIVED, EventKind.BUILDING_COMPLETED, EventKind.SHIP_COMPLETED,
                 EventKind.RESEARCH_COMPLETED, EventKind.GOAL_ACHIEVED))

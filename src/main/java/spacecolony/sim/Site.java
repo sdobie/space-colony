@@ -33,6 +33,8 @@ public class Site {
     public double dustFactor = 1.0;
     /** FOOD and WATER already warned about as running short (Plan 12 §4.2); saved. */
     public final java.util.EnumSet<Resource> supplyWarned = java.util.EnumSet.noneOf(Resource.class);
+    /** Days in a row this colony could build, repair and make nothing (Plan 14, {@link DeadEnd}); saved. */
+    public int stuckDays;
     /** Yesterday's itemised economy; not saved, so null until the first tick after a load. */
     public DayReport lastDay;
 

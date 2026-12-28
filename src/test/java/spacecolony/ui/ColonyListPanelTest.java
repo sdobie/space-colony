@@ -109,6 +109,34 @@ class ColonyListPanelTest {
         assertEquals(UiColors.WARNING, ColonyListPanel.rowColor(hub));
     }
 
+    /** Plan 14 §5: a colony declared stuck is amber on its card and explained in its panel. */
+    @Test
+    void stuckColonyIsAmber_andItsPanelSaysWhatToDo() throws Exception {
+        World w = earth();
+        Site hub = w.findSite("site-earth-hub");
+        new Simulator().advance(w);
+        hub.stuckDays = 4;
+        assertEquals(UiColors.FOREGROUND, ColonyListPanel.rowColor(hub));
+        hub.stuckDays = 5;
+        w.aidUsed = true;
+        w.aidArrivesTick = w.tick + 3;
+        assertEquals(UiColors.WARNING, ColonyListPanel.rowColor(hub));
+        Edt.run(() -> {
+            Engine engine = new Engine(w);
+            engine.setSelection(Selection.site(hub.id));
+            assertTrue(labels(new DetailPanel(engine)).contains("Earth is sending emergency supplies, due in 3 days."));
+        });
+    }
+
+    private static String labels(java.awt.Container c) {
+        StringBuilder sb = new StringBuilder();
+        for (Component k : c.getComponents()) {
+            if (k instanceof javax.swing.JLabel l) sb.append(l.getText()).append('\n');
+            if (k instanceof java.awt.Container kc) sb.append(labels(kc));
+        }
+        return sb.toString();
+    }
+
     @Test
     void shipStatusSaysWhereTheShipIsOrIsHeaded() {
         World w = earth();

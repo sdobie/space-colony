@@ -64,11 +64,17 @@ public final class BuildingMenu {
             item(menu, DEMOLISH, "Demolish… · refund " + BuildCost.describe(refund), Construction.whyNotDemolish(engine.world(), s, b),
                 () -> {
                     String msg = "Demolish " + name + " L" + b.level + " at " + s.name + "?\nRefund: "
-                        + BuildCost.describe(refund) + "." + lostNote(s, refund);
+                        + BuildCost.describe(refund) + "." + lostNote(s, refund) + warningNote(s, b);
                     if (confirm.test(menu.getInvoker(), msg)) engine.enqueue(new DemolishBuildingCommand(s.id, b.id));
                 });
         }
         return menu;
+    }
+
+    /** What the colony would lose for good (Plan 14 §4), set apart by a blank line; "" when nothing. */
+    static String warningNote(Site s, Building b) {
+        List<String> lines = Construction.demolishWarnings(s, b);
+        return lines.isEmpty() ? "" : "\n\n" + String.join("\n", lines);
     }
 
     /** " 20 METAL would be lost: storage full." when the refund won't fit; "" otherwise. */

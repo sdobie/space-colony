@@ -169,6 +169,31 @@ class SaveFileSchemaTest {
         assertEquals(1.0, h.dustFactor);
     }
 
+    /** Plan 14 §6: v9 saves how long a colony has been stuck and aid on its way. */
+    @Test void v9_roundTripsStuckDaysAndAid() throws Exception {
+        World w = WorldGenerator.generate(4L);
+        w.findSite("site-earth-hub").stuckDays = 7;
+        w.aidUsed = true;
+        w.aidArrivesTick = 12L;
+        String json = SaveFile.toJson(w);
+        World back = SaveFile.fromJson(json);
+        assertEquals(json, SaveFile.toJson(back));
+        assertEquals(7, back.findSite("site-earth-hub").stuckDays);
+        assertTrue(back.aidUsed);
+        assertEquals(12L, back.aidArrivesTick);
+    }
+
+    @Test void v8_loadsWithItsAidStillToCome() throws Exception {
+        String v8 = SaveFile.toJson(WorldGenerator.generate(4L))
+            .replace("\"schemaVersion\": " + SaveFile.SCHEMA_VERSION, "\"schemaVersion\": 8")
+            .replaceAll("\"(aidArrivesTick|aidUsed|stuckDays)\": [^,]*,\\s*", "");
+        assertFalse(v8.contains("aidUsed") || v8.contains("stuckDays") || v8.contains("aidArrivesTick"));
+        World back = SaveFile.fromJson(v8);
+        assertFalse(back.aidUsed);
+        assertEquals(World.NO_AID, back.aidArrivesTick);
+        assertEquals(0, back.findSite("site-earth-hub").stuckDays);
+    }
+
     /** Plan 10 §5: v6 saves a ship under construction and a two-fuel tank. */
     @Test void v6_roundTripsShipBuildsAndTanks() throws Exception {
         World w = WorldGenerator.generate(5L);

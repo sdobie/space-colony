@@ -27,7 +27,7 @@ import spacecolony.sim.World;
 import spacecolony.sim.phases.TransitPhase;
 import spacecolony.world.WorldGenerator;
 
-/** Save/load entry points. Schema version 8. */
+/** Save/load entry points. Schema version 9. */
 public final class SaveFile {
     /**
      * v2 (Plan 6) adds randomEventsEnabled, ship orbitingBodyId and transit destBodyId.
@@ -39,8 +39,9 @@ public final class SaveFile {
      * v7 (Plan 12) adds ship supply routes (route, routeLeg, routeHalt, tripsCompleted,
      * loadingDays), site supplyWarned and goal tallies.
      * v8 (Plan 13) adds ship fuelWaitDays; a route halted for fuel in a v7 save starts loading again.
+     * v9 (Plan 14) adds aidArrivesTick, aidUsed and site stuckDays.
      */
-    public static final int SCHEMA_VERSION = 8;
+    public static final int SCHEMA_VERSION = 9;
     /** Oldest schema {@link #fromJson} still reads; v1 files load with the v2 defaults. */
     public static final int MIN_READABLE_VERSION = 1;
     private SaveFile() {}
@@ -78,6 +79,8 @@ public final class SaveFile {
         root.put("tick",          num(w.tick));
         root.put("credits",       num(w.credits));
         root.put("randomEventsEnabled", new JsonValue.JsonBool(w.randomEventsEnabled));
+        root.put("aidArrivesTick", num(w.aidArrivesTick));
+        root.put("aidUsed", new JsonValue.JsonBool(w.aidUsed));
         root.put("surveyedBodies", buildSurveyed(w));
         root.put("bodies",        buildBodies(w));
         root.put("ships",         buildShips(w));
@@ -124,6 +127,7 @@ public final class SaveFile {
         List<JsonValue> warned = new ArrayList<>();
         for (Resource r : s.supplyWarned) warned.add(str(r.name()));
         o.put("supplyWarned", new JsonValue.JsonArray(warned));
+        o.put("stuckDays", num(s.stuckDays));
         List<JsonValue> bldgs = new ArrayList<>();
         for (Building b : s.buildings) {
             Map<String, JsonValue> bo = new LinkedHashMap<>();
@@ -262,6 +266,9 @@ public final class SaveFile {
         w.credits = ((JsonValue.JsonNumber) root.values().get("credits")).asLong();
         w.randomEventsEnabled = !(root.values().get("randomEventsEnabled") instanceof JsonValue.JsonBool jb)
             || jb.value();
+        // Before v9 there was no aid: an older game still has its shipment to come.
+        if (root.values().get("aidArrivesTick") instanceof JsonValue.JsonNumber at) w.aidArrivesTick = at.asLong();
+        w.aidUsed = root.values().get("aidUsed") instanceof JsonValue.JsonBool au && au.value();
 
         // Geometry comes from the seed, but player-placed sites come from the file.
         // Wipe the generated sites (including the Earth Hub) so the file is authoritative.
@@ -341,6 +348,7 @@ public final class SaveFile {
             for (JsonValue v : sw.values())
                 if (v instanceof JsonValue.JsonString rs) s.supplyWarned.add(Resource.valueOf(rs.value()));
         }
+        if (o.values().get("stuckDays") instanceof JsonValue.JsonNumber sd) s.stuckDays = (int) sd.asLong();
         for (JsonValue bv : ((JsonValue.JsonArray) o.values().get("buildings")).values()) {
             JsonValue.JsonObject bo = (JsonValue.JsonObject) bv;
             BuildingType type = BuildingType.valueOf(

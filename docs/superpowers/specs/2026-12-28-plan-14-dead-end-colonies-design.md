@@ -1,7 +1,7 @@
 # Plan 14 — Dead-End Colonies
 
 **Date:** 2026-12-28
-**Status:** Proposed. Docs only; code follows in a separate PR once Steve approves.
+**Status:** Approved with the defaults (PR #55, 2026-12-28); implemented in the PR that follows it.
 **Predecessor:** Plan 13 (PR #54, save schema v8).
 **Origin:** three suggestions from the play-tester's analysis of chaotic seed 2698520087, which Steve asked to have sent on.
 
@@ -34,10 +34,10 @@ Measured headless with the play-tester's strategy on the Plan 13 code: 100 seeds
 
 ## 2. What "stuck" means
 
-`sim/DeadEnd.isStuck(World, Site)` is true when all of these hold:
+`sim/DeadEnd.isStuck(Site)` is true when all of these hold:
 
 - the colony has people;
-- nothing there is under construction;
+- nothing there is under construction, and nothing is waiting out a solar flare (those buildings come back by themselves);
 - it can afford no new building, ignoring slots, and no repair that it needs;
 - its buildings made no METAL and no COMPONENTS that day.
 
@@ -91,7 +91,7 @@ If the colony then couldn't pay for another one, refund included, a last line sa
 |---|---|
 | Hub declared stuck, aid unused | "Earth Hub has run out of building materials. Earth is sending emergency supplies, due in 5 days." |
 | Aid lands (`AID_ARRIVED`, info) | "Emergency supplies reached Earth Hub: 100 METAL, 50 COMPONENTS, …. There won't be another shipment." |
-| Hub stuck again | "Earth Hub is stuck again, and Earth can't send more. Only a shipment from another colony can save it." With no other colony: "Earth Hub is stuck again, and Earth can't send more. It can't recover." |
+| Hub stuck again | "Earth Hub is stuck again, and Earth can't send more. Demolishing buildings for their refunds could pay for a new one." When refunds wouldn't be enough: "… Only a shipment from another colony can save it." With no other colony either: "… It can't recover." |
 | Another colony stuck | "Mars Base can't build, repair or make materials. Ship it METAL and COMPONENTS." |
 
 - Each is sent once per time stuck. `COLONY_STUCK` joins the *disaster strikes* auto-pause group.
