@@ -123,7 +123,7 @@ public class SystemMapPanel extends JPanel {
             10f, new float[] {6f, 5f}, 0f));
         for (RouteSegment r : lastRoutes) {
             g2.setColor(new Color(UiColors.SHIP_DOT.getRed(), UiColors.SHIP_DOT.getGreen(), UiColors.SHIP_DOT.getBlue(),
-                r.ship().routeHalt != null ? 70 : 110));
+                r.ship().routeHalt != null || r.ship().fuelWaitDays > 0 ? 70 : 110));
             g2.drawLine(r.x1(), r.y1(), r.x2(), r.y2());
         }
         g2.setStroke(before);
@@ -266,10 +266,10 @@ public class SystemMapPanel extends JPanel {
         return null;
     }
 
-    /** "Mule's supply route: Earth Hub ⇄ Mars Base", with "(halted)" when it stopped itself. */
+    /** "Mule's supply route: Earth Hub ⇄ Mars Base", with "(halted)" or "(waiting for fuel)". */
     String routeTip(Ship s) {
         return s.name + "'s supply route: " + ColonyListPanel.routeText(engine.world(), s)
-            + (s.routeHalt != null ? " (halted)" : "");
+            + (s.routeHalt != null ? " (halted)" : s.fuelWaitDays > 0 ? " (waiting for fuel)" : "");
     }
 
     /** On-screen length of a ship in flight, in pixels. */

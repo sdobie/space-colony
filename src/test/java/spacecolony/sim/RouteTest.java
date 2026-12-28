@@ -4,10 +4,11 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import spacecolony.save.SaveFile;
 import spacecolony.sim.commands.DispatchShipCommand;
-import spacecolony.sim.commands.ResumeRouteCommand;
 import spacecolony.sim.commands.RetireShipCommand;
 import spacecolony.sim.commands.SetRouteCommand;
 import spacecolony.sim.commands.StopRouteCommand;
+import spacecolony.sim.phases.CommandPhase;
+import spacecolony.sim.phases.TransitPhase;
 import spacecolony.world.WorldGenerator;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -87,22 +88,137 @@ class RouteTest {
         assertEquals(ShipState.LOADING, h.state);
     }
 
-    @Test void fuelShortfall_halts_andResumeCarriesOn() {
+    private void noFuel() {
+        for (Resource r : Fuels.ALL) hub.stockpile.put(r, 0.0);
+    }
+
+    private long count(EventKind k) { return w.recentEvents.stream().filter(e -> e.kind() == k).count(); }
+
+    @Test void fuelShortfall_waitsLoaded_andLeavesByItself() {
         setRoute(Map.of(Resource.WATER, 30.0), Map.of(), Route.LeaveRule.WHEN_FULL);
-        hub.stockpile.put(Resource.HYDROGEN, 0.0);
-        hub.stockpile.put(Resource.SYNFUEL, 0.0);
+        noFuel();
         run(3);
-        assertEquals(ShipState.IDLE, h.state);
-        assertNotNull(h.routeHalt);
-        assertEquals(30.0, h.cargo.get(Resource.WATER), 1e-9, "the load stays aboard");
-        Event e = last(EventKind.ROUTE_HALTED);
-        assertNotNull(e);
-        assertTrue(e.message().startsWith("Route halted: Mule at Earth Hub, not enough fuel for the trip to Mars Test"), e.message());
-        hub.stockpile.put(Resource.HYDROGEN, 1000.0);
-        sim.enqueue(new ResumeRouteCommand("h"));
-        run(3);
+        assertEquals(ShipState.LOADING, h.state);
+        assertTrue(h.fuelWaitDays > 0);
         assertNull(h.routeHalt);
+        assertEquals(30.0, h.cargo.get(Resource.WATER), 1e-9, "the load stays aboard");
+        assertEquals(0, count(EventKind.ROUTE_HALTED), "a short wait is quiet");
+        hub.stockpile.put(Resource.HYDROGEN, 1000.0);
+        run(1);
         assertEquals(ShipState.IN_TRANSIT, h.state);
+        assertEquals(0, h.fuelWaitDays);
+    }
+
+    @Test void longWait_saysSoOnce_onDay5() {
+        setRoute(Map.of(Resource.WATER, 30.0), Map.of(), Route.LeaveRule.WHEN_FULL);
+        noFuel();
+        runUntil(() -> h.fuelWaitDays == 4, 20);
+        assertEquals(0, count(EventKind.ROUTE_HALTED));
+        run(1);
+        assertTrue(last(EventKind.ROUTE_HALTED).message().startsWith("Mule has waited 5 days for fuel at Earth Hub (needs ≈"),
+            last(EventKind.ROUTE_HALTED).message());
+        run(10);
+        assertEquals(1, count(EventKind.ROUTE_HALTED));
+    }
+
+    @Test void staysHome_withoutFuelForTheWayBack_andKeepsWhatItTook() {
+        setRoute(Map.of(Resource.WATER, 30.0), Map.of(), Route.LeaveRule.WHEN_FULL);
+        noFuel();
+        run(3);
+        double need = TransitPhase.routeFuelNeed(w, h);
+        double out = TransitPhase.estimateFuelBodies(w, ShipClass.HAULER, 30.0, "earth", "mars", w.tick);
+        assertTrue(out < need * 0.9, out + " of " + need);
+        double part = (out + need) / 2;   // enough to get there, not to come home
+        hub.stockpile.put(Resource.HYDROGEN, part);
+        run(1);
+        assertEquals(ShipState.LOADING, h.state);
+        assertEquals(part, h.fuelValue(), 1e-9);
+        run(1);
+        assertEquals(part, h.fuelValue(), 1e-9, "kept from day to day");
+        hub.stockpile.put(Resource.HYDROGEN, need);
+        run(1);
+        assertEquals(ShipState.IN_TRANSIT, h.state);
+    }
+
+    @Test void twoWaitingShips_theFirstStillGetsAway() {
+        Ship g = new Ship("g", "Ox", ShipClass.HAULER, hub.id);
+        w.ships.add(g);
+        sim.enqueue(new SetRouteCommand("g", mars.id, Map.of(Resource.WATER, 30.0), Map.of(), Route.LeaveRule.WHEN_FULL));
+        setRoute(Map.of(Resource.WATER, 30.0), Map.of(), Route.LeaveRule.WHEN_FULL);
+        noFuel();
+        run(3);
+        for (int i = 0; i < 100 && h.state == ShipState.LOADING; i++) {
+            hub.stockpile.merge(Resource.HYDROGEN, 2.0, Double::sum);
+            run(1);
+        }
+        assertEquals(ShipState.IN_TRANSIT, h.state);
+        assertEquals(ShipState.LOADING, g.state);
+    }
+
+    @Test void waitingAway_handsOverUndeliveredGoods_soItCanComeHome() {
+        mars.stockpile.put(Resource.WATER, 1000.0);
+        setRoute(Map.of(Resource.WATER, 200.0), Map.of(), Route.LeaveRule.WHEN_FULL);
+        runUntil(() -> mars.id.equals(h.currentSiteId) && h.fuelWaitDays > 0, 500);
+        assertTrue(h.cargo.get(Resource.WATER) > 190.0, "nearly all of it still aboard");
+        mars.stockpile.put(Resource.WATER, 0.0);
+        runUntil(() -> h.state == ShipState.IN_TRANSIT, 60);
+        assertTrue(mars.stockpile.get(Resource.WATER) > 0);
+    }
+
+    @Test void stopWhileWaiting_handsTheLoadBack() {
+        setRoute(Map.of(Resource.WATER, 30.0), Map.of(), Route.LeaveRule.WHEN_FULL);
+        noFuel();
+        run(3);
+        sim.enqueue(new StopRouteCommand("h"));
+        run(1);
+        assertEquals(ShipState.IDLE, h.state);
+        assertEquals(0, h.fuelWaitDays);
+        assertEquals(0.0, h.cargo.get(Resource.WATER), 1e-9);
+    }
+
+    @Test void waitingShip_savesAndReplaysTheSame() throws Exception {
+        setRoute(Map.of(Resource.WATER, 30.0), Map.of(), Route.LeaveRule.WHEN_FULL);
+        noFuel();
+        run(4);
+        World copy = SaveFile.fromJson(SaveFile.toJson(w));
+        assertEquals(h.fuelWaitDays, copy.findShip("h").fuelWaitDays);
+        Simulator other = new Simulator();
+        for (int i = 0; i < 60; i++) {
+            if (i == 10) for (World x : java.util.List.of(w, copy)) x.findSite(hub.id).stockpile.put(Resource.HYDROGEN, 300.0);
+            sim.advance(w);
+            other.advance(copy);
+        }
+        assertEquals(SaveFile.toJson(w), SaveFile.toJson(copy));
+    }
+
+    @Test void v7Save_haltedForFuel_startsLoadingAgain() throws Exception {
+        setRoute(Map.of(Resource.WATER, 30.0), Map.of(), Route.LeaveRule.WHEN_FULL);
+        run(1);
+        h.cargo.put(Resource.WATER, 30.0);
+        h.state = ShipState.IDLE;
+        h.currentSiteId = hub.id;
+        h.transit = null;
+        h.routeLeg = Route.Leg.OUTBOUND;
+        h.routeHalt = "not enough fuel for the trip to Mars Test (need ≈40, have 3)";
+        String v7 = SaveFile.toJson(w)
+            .replace("\"schemaVersion\": " + SaveFile.SCHEMA_VERSION, "\"schemaVersion\": 7")
+            .replaceAll(",\\s*\"fuelWaitDays\": \\d+", "");
+        assertFalse(v7.contains("fuelWaitDays"));
+        World back = SaveFile.fromJson(v7);
+        Ship b = back.findShip("h");
+        assertEquals(ShipState.LOADING, b.state);
+        assertNull(b.routeHalt);
+        assertEquals(30.0, b.cargo.get(Resource.WATER), 1e-9);
+        for (int i = 0; i < 3; i++) new Simulator().advance(back);
+        assertEquals(ShipState.IN_TRANSIT, b.state);
+    }
+
+    @Test void roundTripDays_matchesARealTrip() {
+        long est = CommandPhase.roundTripDays(w, ShipClass.HAULER, hub, mars, Map.of(Resource.WATER, 100.0), Map.of());
+        setRoute(Map.of(Resource.WATER, 100.0), Map.of(), Route.LeaveRule.WHEN_FULL);
+        long start = w.tick;
+        runUntil(() -> h.tripsCompleted >= 1, 500);
+        assertEquals(est, w.tick - start, 6.0);
     }
 
     @Test void stopInTransit_finishesTheLegThenIdles() {

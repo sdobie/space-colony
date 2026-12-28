@@ -229,10 +229,13 @@ public final class SiteEconomy {
             Building bd = buildings.get(i);
             FlowSource src = new FlowSource.Building(i, bd.type, bd.level);
             double asked = bd.level * BuildingCatalog.FUEL_PLANT_BIOMASS * powerFactor;
-            double used = consume(stock, report, src, Resource.BIOMASS, asked, bd.level * BuildingCatalog.FUEL_PLANT_BIOMASS);
+            double spare = Math.max(0.0, stock.getOrDefault(Resource.BIOMASS, 0.0) - plantingReserve(buildings));
+            double used = consume(stock, report, src, Resource.BIOMASS, Math.min(asked, spare),
+                bd.level * BuildingCatalog.FUEL_PLANT_BIOMASS);
             double perBiomass = BuildingCatalog.FUEL_PLANT_SYNFUEL / BuildingCatalog.FUEL_PLANT_BIOMASS;
             produce(stock, report, src, Resource.SYNFUEL, used * perBiomass, bd.level * BuildingCatalog.FUEL_PLANT_SYNFUEL);
             Limit limit = inputLimit(asked, used);
+            if (limit != null && stock.getOrDefault(Resource.BIOMASS, 0.0) > 1e-9) limit = Limit.RESERVED;
             Resource limitRes = limit != null ? Resource.BIOMASS : null;
             if (limit == null && powerFactor < 1.0) limit = Limit.BROWNOUT;
             report.addOutcome(new BuildingOutcome(i, bd.type, bd.level, true, efficiency(report, i), limit, limitRes));
@@ -251,6 +254,16 @@ public final class SiteEconomy {
         }
         for (FlowLine h : harvests) produce(stock, report, h.source(), h.resource(), h.amount(), h.wanted());
         return report;
+    }
+
+    /**
+     * BIOMASS a fuel plant must leave behind: {@link BuildingCatalog#FARM_RESERVE_DAYS} days of
+     * planting for every farm here, damaged ones too, so a repaired farm can always replant.
+     */
+    public static double plantingReserve(List<Building> buildings) {
+        int levels = 0;
+        for (Building b : buildings) if (b.type == BuildingType.FARM) levels += b.level;
+        return BuildingCatalog.FARM_RESERVE_DAYS * BuildingCatalog.FARM_BIOMASS * levels;
     }
 
     /** Fraction of {@code asked} the stock can cover, in [0, 1]; 1 when nothing is asked. */

@@ -1,7 +1,7 @@
 # Plan 13 — Fuel for Supply Routes
 
 **Date:** 2026-12-26
-**Status:** Proposed. Docs only; code follows in a separate PR once Steve approves.
+**Status:** Implemented (Plan 13) with the §7.3 defaults (save schema v8). The §5 comparison repeated on the real code gave the same figures. Deviations: the building panel says "leaving BIOMASS for the farms" without the amount; a ship waiting at a colony also hands over goods it couldn't unload earlier, since their weight could keep it there for good; *Edit route* now works while the ship is loading or waiting at home, and an edit the hub can't fuel is refused without losing the old route; the route form's fuel line follows the loads as they are typed.
 **Predecessor:** Plans 1–12 merged to `main` (last: PR #52, 52b8394). Save schema is v7.
 **Source spec:** `2026-05-03-space-colony-game-design.md` §3.5–3.7; Plan 10 (fuels) and Plan 12 (routes) designs.
 

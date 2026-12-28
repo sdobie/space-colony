@@ -45,6 +45,7 @@ import spacecolony.sim.ShipYards;
 import spacecolony.sim.Site;
 import spacecolony.sim.Transit;
 import spacecolony.sim.World;
+import spacecolony.sim.phases.TransitPhase;
 import spacecolony.debug.ObjectInspectorDialog;
 import spacecolony.sim.economy.BuildingOutcome;
 import spacecolony.sim.economy.DayReport;
@@ -231,15 +232,16 @@ public class ColonyListPanel extends JPanel {
     static String shipStatusText(World w, Ship s) {
         if (s.route != null) {
             // Plan 12 §5.5: a route ship says so first.
-            if (s.routeHalt != null) return "↻ halted: " + haltShort(s.routeHalt);
+            if (s.routeHalt != null) return "↻ halted: " + s.routeHalt;
+            if (s.fuelWaitDays > 0) return "↻ waiting for fuel " + fuelProgress(w, s);
             return "↻ " + legText(w, s);
         }
         return legText(w, s);
     }
 
-    /** "fuel" for a fuel shortfall, else the reason's first words. */
-    static String haltShort(String reason) {
-        return reason.startsWith("not enough fuel") ? "fuel" : reason;
+    /** "48 / 84": fuel in a waiting route ship's tank, over what it needs to leave. */
+    static String fuelProgress(World w, Ship s) {
+        return String.format("%.0f / %.0f", Math.floor(s.fuelValue()), Math.ceil(TransitPhase.routeFuelNeed(w, s)));
     }
 
     /** "Earth Hub ⇄ Mars Base", a route's two colonies. */
@@ -639,7 +641,7 @@ public class ColonyListPanel extends JPanel {
 
             int x = 14 + ICON + 10;
             title(g, s.name, UiColors.FOREGROUND, s.shipClass.name(), x, 19);
-            if (s.route != null && s.routeHalt != null) {
+            if (s.route != null && (s.routeHalt != null || s.fuelWaitDays > 0)) {
                 g.setFont(getFont().deriveFont(Font.PLAIN, 11f));
                 g.setColor(UiColors.WARNING);
                 g.drawString(clip(shipStatusText(w, s), g.getFontMetrics(), getWidth() - x - 12), x, 34);

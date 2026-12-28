@@ -52,11 +52,48 @@ class DispatchRouteFormTest {
             f.send.get(Resource.WATER).setText("30");
             f.back.get(Resource.ICE).setText("10");
             f.leave.setSelectedItem(DispatchShipDialog.LEAVE_AFTER_5);
-            assertTrue(f.fuelLine.getText().startsWith("Round trip fuel ≈"), f.fuelLine.getText());
+            assertTrue(f.fuelLine.getText().startsWith("<html>Round trip ≈"), f.fuelLine.getText());
             var o = f.outcome(w);
             assertNull(o.error());
             assertEquals(java.util.List.of(new SetRouteCommand("h", "site-mars", Map.of(Resource.WATER, 30.0),
                 Map.of(Resource.ICE, 10.0), Route.LeaveRule.AFTER_5_DAYS)), o.commands());
+        });
+    }
+
+    @Test void fuelLine_showsBurnAgainstWhatHomeMakes_andFollowsTyping() throws Exception {
+        Edt.run(() -> {
+            Site hub = w.findSite("site-earth-hub");
+            DispatchShipDialog.Form f = form(h);
+            f.dest.setSelectedItem("site-mars");
+            f.route.doClick();
+            String empty = f.fuelLine.getText();
+            f.send.get(Resource.WATER).setText("100");
+            String loaded = f.fuelLine.getText();
+            assertNotEquals(empty, loaded, "typing a load updates the line");
+            assertTrue(loaded.matches("<html>Round trip ≈\\d+ fuel every ≈\\d+ days, about \\d\\.\\d a day\\.<br>Earth Hub made 0\\.0 yesterday\\.</html>"), loaded);
+            assertEquals(DispatchShipDialog.FUEL_SHORT, f.fuelLine.getForeground());
+            assertNotNull(f.fuelLine.getToolTipText());
+
+            hub.stockpile.put(Resource.BIOMASS, 500.0);
+            hub.addBuilding(new spacecolony.sim.Building(spacecolony.sim.BuildingType.FUEL_PLANT, 4));
+            hub.addBuilding(new spacecolony.sim.Building(spacecolony.sim.BuildingType.POWER_PLANT, 3));
+            f.sync(w);
+            assertTrue(f.fuelLine.getText().contains("Earth Hub made 4.0 yesterday"), f.fuelLine.getText());
+            assertEquals(spacecolony.ui.UiColors.FOREGROUND_DIM, f.fuelLine.getForeground());
+            assertNull(f.fuelLine.getToolTipText());
+        });
+    }
+
+    @Test void edit_whileWaitingForFuel_worksIfAffordable_elseKeepsTheRoute() throws Exception {
+        Edt.run(() -> {
+            h.route = new Route("site-earth-hub", "site-mars", Map.of(Resource.WATER, 100.0), Map.of(), Route.LeaveRule.WHEN_FULL);
+            spacecolony.sim.phases.TransitPhase.startLoading(w, h);
+            h.fuelWaitDays = 2;
+            assertEquals(2, form(h).outcome(w).commands().size());
+            w.findSite("site-earth-hub").stockpile.put(Resource.HYDROGEN, 1.0);
+            var o = form(h).outcome(w);
+            assertEquals("Not enough fuel", o.title());
+            assertTrue(o.commands().isEmpty(), "a refused edit leaves the old route alone");
         });
     }
 

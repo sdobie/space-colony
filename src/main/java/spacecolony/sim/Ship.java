@@ -34,6 +34,8 @@ public class Ship {
     public Route route;
     /** The leg the ship is loading for, flying or delivering on. */
     public Route.Leg routeLeg = Route.Leg.OUTBOUND;
+    /** Days this route ship has waited, loaded, for enough fuel to leave (Plan 13 §3); 0 when it isn't. */
+    public int fuelWaitDays;
     /** Why the route stopped itself (the ship waits docked), or null while it runs. */
     public String routeHalt;
     /** Round trips finished on the current route. */

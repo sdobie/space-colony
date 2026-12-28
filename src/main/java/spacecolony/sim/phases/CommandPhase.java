@@ -335,6 +335,35 @@ public final class CommandPhase {
         return out + back;
     }
 
+    /**
+     * Days a round trip takes for a ship leaving now: both flights, and loading and unloading
+     * each way.
+     */
+    public static long roundTripDays(World w, ShipClass c, Site home, Site away,
+                                     java.util.Map<Resource, Double> outbound, java.util.Map<Resource, Double> inbound) {
+        long there = TransitPhase.estimateArrival(w, c, home.bodyId, away.bodyId, w.tick);
+        long turn = there + TransitPhase.loadDays(outbound) + TransitPhase.loadDays(inbound);
+        long back = TransitPhase.estimateArrival(w, c, away.bodyId, home.bodyId, turn);
+        return back - w.tick + TransitPhase.loadDays(outbound) + TransitPhase.loadDays(inbound);
+    }
+
+    /**
+     * Why {@code s} at its route's home can't switch to these loads and far colony, or null.
+     * Asked before an edit stops the old route, so a refused edit never costs the player the route.
+     */
+    public static String whyNotEditRoute(World w, Ship s, String awaySiteId,
+                                         java.util.Map<Resource, Double> outbound, java.util.Map<Resource, Double> inbound) {
+        Site home = w.findSite(s.route.homeSiteId());
+        Site away = awaySiteId == null ? null : w.findSite(awaySiteId);
+        if (home == null || away == null) return "A route's far end must be a colony";
+        if (away.id.equals(home.id)) return "Pick another colony for the far end of the route";
+        String over = cargoOverflow(s, outbound);
+        if (over != null) return over;
+        over = cargoOverflow(s, inbound);
+        if (over != null) return over.replace("Manifest", "Return manifest");
+        return roundTripShortfall(w, s, home, away, outbound, inbound);
+    }
+
     private static String roundTripShortfall(World w, Ship s, Site home, Site away,
                                              java.util.Map<Resource, Double> outbound, java.util.Map<Resource, Double> inbound) {
         double need = roundTripEstimate(w, s.shipClass, home, away, outbound, inbound);
@@ -362,6 +391,7 @@ public final class CommandPhase {
         s.route = null;
         s.routeHalt = null;
         s.loadingDays = 0;
+        s.fuelWaitDays = 0;
         if (s.state == ShipState.LOADING) {
             // Hand the load back as far as storage allows; what doesn't fit stays aboard.
             Site at = w.findSite(s.currentSiteId);

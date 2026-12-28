@@ -172,3 +172,12 @@ tasks.register<JavaExec>("funAndFlowShot") {
     mainClass = "spacecolony.playtest.FunAndFlowDriver"
     jvmArgs("-ea")
 }
+
+/** Plan 13: a route ship waiting for fuel and the route form's fuel line. */
+tasks.register<JavaExec>("routeFuelShot") {
+    group = "verification"
+    description = "Screenshot a route ship waiting for fuel and the route form's burn-against-made line."
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass = "spacecolony.playtest.RouteFuelDriver"
+    jvmArgs("-ea")
+}

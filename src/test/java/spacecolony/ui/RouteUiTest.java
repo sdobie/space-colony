@@ -31,13 +31,20 @@ class RouteUiTest {
         return w;
     }
 
-    @Test void shipCard_saysRouteAndHalt() {
+    @Test void shipCard_saysRouteWaitAndHalt() {
         World w = worldWithRoute();
         Ship s = w.findShip("h");
         assertEquals("↻ Docked at Earth Hub", ColonyListPanel.shipStatusText(w, s));
         assertEquals("Earth Hub ⇄ Mars Base", ColonyListPanel.routeText(w, s));
-        s.routeHalt = "not enough fuel for the trip to Mars Base (need ≈40, have 3)";
-        assertEquals("↻ halted: fuel", ColonyListPanel.shipStatusText(w, s));
+        spacecolony.sim.phases.TransitPhase.startLoading(w, s);
+        assertEquals("↻ Loading for Mars Base", ColonyListPanel.shipStatusText(w, s));
+        s.fuelWaitDays = 2;
+        s.setTank(Resource.HYDROGEN, 3.0);
+        int need = (int) Math.ceil(spacecolony.sim.phases.TransitPhase.routeFuelNeed(w, s));
+        assertTrue(need > 3);
+        assertEquals("↻ waiting for fuel 3 / " + need, ColonyListPanel.shipStatusText(w, s));
+        s.routeHalt = "not at Mars Base";
+        assertEquals("↻ halted: not at Mars Base", ColonyListPanel.shipStatusText(w, s));
     }
 
     @Test void detailLines() {
@@ -47,11 +54,30 @@ class RouteUiTest {
             DetailPanel.routeLines(w, w.findShip("h")));
     }
 
+    @Test void detailPanel_waitingForFuel_canStopOrEdit_noResume() throws Exception {
+        Edt.run(() -> {
+            World w = worldWithRoute();
+            Ship s = w.findShip("h");
+            spacecolony.sim.phases.TransitPhase.startLoading(w, s);
+            s.fuelWaitDays = 1;
+            Engine engine = new Engine(w);
+            DetailPanel p = new DetailPanel(engine);
+            engine.setSelection(Selection.ship("h"));
+            p.setSize(330, 700);
+            paintToImage(p, 330, 700);
+            assertTrue(allText(p).contains("Waiting for fuel at Earth Hub: 0 of ≈"), allText(p));
+            var buttons = buttonTexts(p);
+            assertTrue(buttons.containsAll(java.util.List.of("Stop route", "Edit route...")), buttons.toString());
+            assertFalse(buttons.contains("Resume"), buttons.toString());
+            assertTrue(spacecolony.ui.dialogs.DispatchShipDialog.canEditRoute(s));
+        });
+    }
+
     @Test void detailPanel_routeButtons() throws Exception {
         Edt.run(() -> {
             World w = worldWithRoute();
             Ship s = w.findShip("h");
-            s.routeHalt = "not enough fuel for the trip to Mars Base (need ≈40, have 3)";
+            s.routeHalt = "not at Mars Base";
             Engine engine = new Engine(w);
             DetailPanel p = new DetailPanel(engine);
             engine.setSelection(Selection.ship("h"));
@@ -59,7 +85,7 @@ class RouteUiTest {
             paintToImage(p, 330, 700);
             String text = allText(p);
             assertTrue(text.contains("Supply route"), text);
-            assertTrue(text.contains("Halted: not enough fuel"), text);
+            assertTrue(text.contains("Halted: not at Mars Base"), text);
             var buttons = buttonTexts(p);
             assertTrue(buttons.containsAll(java.util.List.of("Stop route", "Resume", "Edit route...")), buttons.toString());
             assertFalse(buttons.contains("Dispatch..."), buttons.toString());
@@ -78,6 +104,8 @@ class RouteUiTest {
             int mx = (r.x1() + r.x2()) / 2, my = (r.y1() + r.y2()) / 2;
             assertSame(r, p.routeAt(mx, my));
             assertEquals("Mule's supply route: Earth Hub ⇄ Mars Base", p.routeTip(w.findShip("h")));
+            w.findShip("h").fuelWaitDays = 1;
+            assertEquals("Mule's supply route: Earth Hub ⇄ Mars Base (waiting for fuel)", p.routeTip(w.findShip("h")));
         });
     }
 

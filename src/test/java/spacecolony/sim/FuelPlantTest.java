@@ -27,28 +27,65 @@ class FuelPlantTest {
         return SiteEconomy.run(w, w.findBody("mars"), s, s.buildings, stock);
     }
 
-    @Test void oneBiomassIn_oneSynfuelOut_perLevel() {
+    @Test void oneBiomassIn_twoSynfuelOut_perLevel() {
         World w = WorldGenerator.generate(1L);
         Site s = site(w, List.of(new Building(BuildingType.POWER_PLANT, 3), new Building(BuildingType.FUEL_PLANT, 2)), 50, 0);
         Map<Resource, Double> stock = new EnumMap<>(s.stockpile);
         run(w, s, stock);
         assertEquals(48.0, stock.get(Resource.BIOMASS), 1e-9);
-        assertEquals(2.0, stock.get(Resource.SYNFUEL), 1e-9);
+        assertEquals(4.0, stock.get(Resource.SYNFUEL), 1e-9);
     }
 
     @Test void farmsTakeTheirBiomassFirst() {
         World w = WorldGenerator.generate(1L);
         // The fuel plant is listed first, but still waits for the farm.
         Site s = site(w, List.of(new Building(BuildingType.POWER_PLANT, 3), new Building(BuildingType.FUEL_PLANT, 1),
-                                 new Building(BuildingType.FARM, 1)), 0.7, 10);
+                                 new Building(BuildingType.FARM, 1)), 5.7, 10);
         Map<Resource, Double> stock = new EnumMap<>(s.stockpile);
         DayReport d = run(w, s, stock);
         BuildingOutcome farm = d.outcome(2);
         assertNull(farm.limit(), "the farm got all it asked for");
         BuildingOutcome plant = d.outcome(1);
-        assertEquals(Limit.SHORT_INPUT, plant.limit());
+        assertEquals(Limit.RESERVED, plant.limit(), "ten days of planting stay behind");
         assertEquals(Resource.BIOMASS, plant.limitResource());
-        assertEquals(0.2, stock.get(Resource.SYNFUEL), 1e-9);
+        assertEquals(0.4, stock.get(Resource.SYNFUEL), 1e-9);
+    }
+
+    @Test void reserve_countsDamagedFarms_andEveryLevel() {
+        World w = WorldGenerator.generate(1L);
+        Building broken = new Building(BuildingType.FARM, 3);
+        broken.enabled = false;
+        Site s = site(w, List.of(new Building(BuildingType.POWER_PLANT, 5), new Building(BuildingType.FUEL_PLANT, 2), broken), 15, 0);
+        assertEquals(15.0, SiteEconomy.plantingReserve(s.buildings), 1e-12);
+        Map<Resource, Double> stock = new EnumMap<>(s.stockpile);
+        DayReport d = run(w, s, stock);
+        assertEquals(15.0, stock.get(Resource.BIOMASS), 1e-9);
+        assertEquals(Limit.RESERVED, d.outcome(1).limit());
+    }
+
+    @Test void noFarms_noReserve_shortInput() {
+        World w = WorldGenerator.generate(1L);
+        Site s = site(w, List.of(new Building(BuildingType.POWER_PLANT, 3), new Building(BuildingType.FUEL_PLANT, 1)), 0.4, 0);
+        Map<Resource, Double> stock = new EnumMap<>(s.stockpile);
+        DayReport d = run(w, s, stock);
+        assertEquals(0.0, stock.get(Resource.BIOMASS), 1e-9);
+        assertEquals(Limit.SHORT_INPUT, d.outcome(1).limit());
+    }
+
+    @Test void farmDamagedForWeeks_growsFoodAgainOnceRepaired() {
+        World w = WorldGenerator.generate(5L);
+        w.randomEventsEnabled = false;
+        Site hub = w.findSite("site-earth-hub");
+        hub.addBuilding(new Building(BuildingType.FUEL_PLANT, 3));
+        hub.addBuilding(new Building(BuildingType.POWER_PLANT, 2));
+        Building farm = hub.buildings.stream().filter(b -> b.type == BuildingType.FARM).findFirst().orElseThrow();
+        int i = hub.buildings.indexOf(farm);
+        Simulator sim = new Simulator();
+        farm.enabled = false;
+        for (int d = 0; d < 40; d++) sim.advance(w);
+        farm.enabled = true;
+        for (int d = 0; d < 5; d++) sim.advance(w);
+        assertTrue(hub.lastDay.linesOf(i).stream().anyMatch(l -> l.resource() == Resource.FOOD && l.amount() > 1.0));
     }
 
     @Test void noBiomass_isIdle() {

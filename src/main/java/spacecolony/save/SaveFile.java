@@ -24,9 +24,10 @@ import spacecolony.sim.ShipState;
 import spacecolony.sim.Site;
 import spacecolony.sim.Transit;
 import spacecolony.sim.World;
+import spacecolony.sim.phases.TransitPhase;
 import spacecolony.world.WorldGenerator;
 
-/** Save/load entry points. Schema version 7. */
+/** Save/load entry points. Schema version 8. */
 public final class SaveFile {
     /**
      * v2 (Plan 6) adds randomEventsEnabled, ship orbitingBodyId and transit destBodyId.
@@ -37,8 +38,9 @@ public final class SaveFile {
      * and adds ship buildDaysLeft and yardBuildingId (state BUILDING).
      * v7 (Plan 12) adds ship supply routes (route, routeLeg, routeHalt, tripsCompleted,
      * loadingDays), site supplyWarned and goal tallies.
+     * v8 (Plan 13) adds ship fuelWaitDays; a route halted for fuel in a v7 save starts loading again.
      */
-    public static final int SCHEMA_VERSION = 7;
+    public static final int SCHEMA_VERSION = 8;
     /** Oldest schema {@link #fromJson} still reads; v1 files load with the v2 defaults. */
     public static final int MIN_READABLE_VERSION = 1;
     private SaveFile() {}
@@ -169,6 +171,7 @@ public final class SaveFile {
                 o.put("routeHalt", optStr(s.routeHalt));
                 o.put("tripsCompleted", num(s.tripsCompleted));
                 o.put("loadingDays", num(s.loadingDays));
+                o.put("fuelWaitDays", num(s.fuelWaitDays));
             }
             if (s.transit != null) {
                 Map<String, JsonValue> t = new LinkedHashMap<>();
@@ -285,6 +288,15 @@ public final class SaveFile {
         for (JsonValue sv : ((JsonValue.JsonArray) root.values().get("ships")).values()) {
             w.ships.add(loadShip((JsonValue.JsonObject) sv));
         }
+        // Before v8 a route short of fuel halted until resumed; now its ship waits and leaves by itself.
+        if (version < 8) {
+            for (Ship s : w.ships) {
+                if (s.route == null || s.routeHalt == null || s.state != ShipState.IDLE
+                    || !s.route.loadAt(s.routeLeg).equals(s.currentSiteId)) continue;
+                s.routeHalt = null;
+                TransitPhase.startLoading(w, s);
+            }
+        }
 
         JsonValue.JsonObject tech = (JsonValue.JsonObject) root.values().get("tech");
         for (JsonValue v : ((JsonValue.JsonArray) tech.values().get("researched")).values()) {
@@ -384,6 +396,7 @@ public final class SaveFile {
             s.routeHalt = optString(o, "routeHalt");
             if (o.values().get("tripsCompleted") instanceof JsonValue.JsonNumber tc) s.tripsCompleted = (int) tc.asLong();
             if (o.values().get("loadingDays") instanceof JsonValue.JsonNumber ld) s.loadingDays = (int) ld.asLong();
+            if (o.values().get("fuelWaitDays") instanceof JsonValue.JsonNumber fw) s.fuelWaitDays = (int) fw.asLong();
         }
         JsonValue tv = o.values().get("transit");
         if (tv instanceof JsonValue.JsonObject to) {
