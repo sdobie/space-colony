@@ -1,11 +1,11 @@
 package spacecolony.sim;
 
 public enum ShipClass {
-    HAULER(50.0, 200.0, 0.065, 0.0, BuildCost.of(30, 10, 20)),
-    TANKER(40.0, 300.0, 0.05, 0.0, BuildCost.of(35, 10, 25)),
-    COLONIZER(80.0, 100.0, 0.04, 0.0, BuildCost.of(60, 20, 40)),
+    HAULER(50.0, 200.0, 0.065, 0.0, 0.5, BuildCost.of(30, 10, 20)),
+    TANKER(40.0, 300.0, 0.05, 0.0, 0.5, BuildCost.of(35, 10, 25)),
+    COLONIZER(80.0, 100.0, 0.04, 0.0, 1.0, BuildCost.of(60, 20, 40)),
     /** Surveys the bodies it reaches (Plan 9); no cargo, carries its own tank between bodies. */
-    EXPLORER(20.0, 0.0, 0.1, 100.0, BuildCost.of(15, 5, 10));
+    EXPLORER(20.0, 0.0, 0.1, 100.0, 1.0, BuildCost.of(15, 5, 10));
 
     private final double dryMass;
     private final double cargoCap;
@@ -15,13 +15,15 @@ public enum ShipClass {
      */
     private final double speed;
     private final double tankCap;
+    private final double fuelFactor;
     private final BuildCost cost;
 
-    ShipClass(double dryMass, double cargoCap, double speed, double tankCap, BuildCost cost) {
+    ShipClass(double dryMass, double cargoCap, double speed, double tankCap, double fuelFactor, BuildCost cost) {
         this.dryMass = dryMass;
         this.cargoCap = cargoCap;
         this.speed = speed;
         this.tankCap = tankCap;
+        this.fuelFactor = fuelFactor;
         this.cost = cost;
     }
 
@@ -33,6 +35,8 @@ public enum ShipClass {
      * 0 means it draws only each trip's fuel.
      */
     public double tankCap() { return tankCap; }
+    /** Share of the standard trip cost this class burns: freight ships run on half (Plan 13 §2.1). */
+    public double fuelFactor() { return fuelFactor; }
     /**
      * What ordering one takes (Plan 10): METAL and COMPONENTS paid up front, and work-days at
      * a shipyard, which does its level in work each day.

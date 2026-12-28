@@ -15,6 +15,7 @@ import spacecolony.save.SaveSlots;
 import spacecolony.sim.*;
 import spacecolony.sim.commands.*;
 import spacecolony.sim.phases.CommandPhase;
+import spacecolony.sim.phases.TransitPhase;
 import spacecolony.ui.SpaceColonyFrame;
 import spacecolony.world.WorldGenerator;
 
@@ -233,6 +234,10 @@ public class ContinuousPlayTester {
             Plan p = build(s, BuildingType.POWER_PLANT, "power short");
             if (p != null) return p;
         }
+        if (isHub && w.tick > 60 && (style == Style.BALANCED || style == Style.EXPANDER || style == Style.INDUSTRIALIST)) {
+            Plan p = makeFuel(w, s, free);
+            if (p != null) return p;
+        }
         if (count(s, BuildingType.MINE) == 0) {
             Plan p = build(s, BuildingType.MINE, "no mine");
             if (p != null) return p;
@@ -300,6 +305,39 @@ public class ContinuousPlayTester {
         return null;
     }
 
+    /**
+     * Plan 13: with fuel running low, brew the hub's spare BIOMASS into synfuel. A full hub makes
+     * room by deepening one mine and demolishing its smallest.
+     */
+    static Plan makeFuel(World w, Site s, int free) {
+        double fuel = 0;
+        for (Resource r : Fuels.ALL) fuel += stock(s, r) * Fuels.value(r);
+        if (fuel >= 300) return null;
+        for (Building b : s.buildings)
+            if (b.type == BuildingType.FUEL_PLANT && b.level < 3 && stock(s, Resource.BIOMASS) > 200
+                    && Construction.whyNotUpgrade(s, b) == null)
+                return costed(new UpgradeBuildingCommand(s.id, b.id), "upgrade the fuel plant to L" + (b.level + 1), s,
+                    Construction.upgradeCost(b.type, b.level + 1).resources(), -1);
+        if (count(s, BuildingType.FUEL_PLANT) > 0 || underway(s, BuildingType.FUEL_PLANT) > 0) return null;
+        if (free > 0) return build(s, BuildingType.FUEL_PLANT, "fuel low");
+        if (fuel >= 200 || stock(s, Resource.BIOMASS) <= 150 || stock(s, Resource.METAL) <= 25
+                || count(s, BuildingType.MINE) < 3) return null;
+        Building small = s.buildings.stream().filter(b -> b.type == BuildingType.MINE && !b.isUnderConstruction())
+            .min(java.util.Comparator.comparingInt(b -> b.level)).orElse(null);
+        if (small == null) return null;
+        int levels = s.buildings.stream().filter(b -> b.type == BuildingType.MINE && b.enabled).mapToInt(b -> b.level).sum();
+        if (levels - small.level < 5) {
+            for (Building b : s.buildings)
+                if (b.type == BuildingType.MINE && b != small && Construction.whyNotUpgrade(s, b) == null)
+                    return costed(new UpgradeBuildingCommand(s.id, b.id), "deepen a mine to make room for a fuel plant", s,
+                        Construction.upgradeCost(b.type, b.level + 1).resources(), -1);
+            return null;
+        }
+        if (Construction.whyNotDemolish(w, s, small) != null) return null;
+        return costed(new DemolishBuildingCommand(s.id, small.id), "demolish a mine to make room for a fuel plant", s,
+            Construction.demolishRefund(small), +1);
+    }
+
     static Plan ships(World w, Site hub, List<Site> sites) {
         boolean yard = hub.buildings.stream().anyMatch(b -> b.type == BuildingType.SHIPYARD && b.isOperational());
         long explorers = w.ships.stream().filter(s -> s.shipClass == ShipClass.EXPLORER).count();
@@ -315,11 +353,7 @@ public class ContinuousPlayTester {
         }
         for (Ship s : w.ships) {
             if (s.state != ShipState.IDLE) continue;
-            if (s.route != null) {
-                Plan p = routed(w, s);
-                if (p != null) return p;
-                continue;
-            }
+            if (s.route != null) continue; // route ships wait for fuel and leave by themselves (Plan 13)
             Plan p = switch (s.shipClass) {
                 case COLONIZER -> colonizer(w, s, hub);
                 case EXPLORER -> explorer(w, s, sites);
@@ -413,20 +447,6 @@ public class ContinuousPlayTester {
         }
         if (!anyHauler && !anyRoute) return newShip(w, hub, ShipClass.HAULER);
         return null;
-    }
-
-    /** Plan 12: a halted route ship resumes once the colony it loads at has fuel for the trip again. */
-    static Plan routed(World w, Ship s) {
-        if (s.routeHalt == null) return null;
-        Site at = w.findSite(s.currentSiteId);
-        if (at == null) return null;
-        Site other = w.findSite(s.route.deliverTo(s.routeLeg));
-        if (other == null) return null;
-        double need = CommandPhase.roundTripEstimate(w, s.shipClass, at, other, s.route.manifest(s.routeLeg), s.route.manifest(Route.other(s.routeLeg)));
-        double have = 0;
-        for (Resource r : Fuels.ALL) have += stock(at, r) * Fuels.value(r);
-        if (have < need * 1.5) return null;
-        return plain(new ResumeRouteCommand(s.id), "resume route of " + s.id + " at " + at.id);
     }
 
     /**
@@ -757,6 +777,7 @@ public class ContinuousPlayTester {
                     if (!Double.isFinite(v) || v < -EPS) violation(at + " " + e.getKey() + " = " + v);
                     if (v > cap + 1e-3) violation(at + " " + e.getKey() + " " + v + " over cap " + cap);
                 }
+                checkPlantingReserve(at, s);
                 if (s.buildings.size() > Construction.SLOTS) violation(at + " " + s.buildings.size() + " buildings > " + Construction.SLOTS + " slots");
                 Set<Integer> ids = new HashSet<>();
                 for (Building bl : s.buildings) {
@@ -790,6 +811,15 @@ public class ContinuousPlayTester {
                     if (s.state == ShipState.LOADING && s.transit == null) violation(at + " LOADING with no transit");
                 }
             }
+            // Plan 13: a route ship leaves home with its way back covered, and waits only while loading.
+            if (s.route != null && s.state == ShipState.IN_TRANSIT && s.routeLeg == Route.Leg.OUTBOUND
+                    && s.transit != null && s.transit.departureTick() == w.tick) {
+                double back = TransitPhase.estimateFuelBodies(w, s.shipClass, Route.mass(s.route.inbound()),
+                    w.findSite(s.route.awaySiteId()).bodyId, w.findSite(s.route.homeSiteId()).bodyId, s.transit.arrivalTick());
+                if (s.fuelValue() + 1e-6 < back) violation(at + " left home with " + s.fuelValue() + " fuel, needs " + back + " to return");
+            }
+            if (s.fuelWaitDays > 0 && (s.route == null || s.state != ShipState.LOADING))
+                violation(at + " waiting for fuel while " + s.state + " (route " + s.route + ")");
             if (s.route != null) {
                 Set<String> ends = Set.of(s.route.homeSiteId(), s.route.awaySiteId());
                 if (s.state == ShipState.IN_TRANSIT) {
@@ -806,6 +836,22 @@ public class ContinuousPlayTester {
             violation("research points " + w.tech.accumulatedPoints);
         for (Body b : w.bodies)
             if (!b.sites.isEmpty() && !w.isSurveyed(b.id)) violation("settled body " + b.id + " not surveyed");
+    }
+
+    /** Plan 13: a fuel plant that burned BIOMASS left the farms (as they stood that morning) their reserve. */
+    static void checkPlantingReserve(String at, Site s) {
+        if (s.lastDay == null) return;
+        double burned = 0, shipped = 0, reserve = 0;
+        for (var o : s.lastDay.buildings()) {
+            if (o.type() == BuildingType.FARM) reserve += BuildingCatalog.FARM_RESERVE_DAYS * BuildingCatalog.FARM_BIOMASS * o.level();
+            if (o.type() == BuildingType.FUEL_PLANT)
+                for (var l : s.lastDay.linesOf(o.index())) if (l.resource() == Resource.BIOMASS) burned -= l.amount();
+        }
+        for (var l : s.lastDay.lines())
+            if (l.resource() == Resource.BIOMASS && l.source() instanceof spacecolony.sim.economy.FlowSource.Shipping) shipped += l.amount();
+        double left = stock(s, Resource.BIOMASS) - Math.min(0, shipped);
+        if (burned > EPS && left < reserve - 1e-6)
+            violation(at + " fuel plant left " + left + " BIOMASS, farms need " + reserve);
     }
 
     static void checkSaveRoundTrip(String json) {

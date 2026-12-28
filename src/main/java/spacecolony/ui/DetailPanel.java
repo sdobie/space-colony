@@ -294,8 +294,12 @@ public class DetailPanel extends JPanel {
         // Labels, not wrapping text areas: a text area in this box column takes a share of the
         // spare height and centres itself, which spreads the lines down the panel.
         for (String line : routeLines(w, s)) addLabel(line, UiColors.FOREGROUND_DIM);
+        // Swing draws CSS pixels 1.3 times as wide, so 225px is what fits this column.
+        if (s.fuelWaitDays > 0)
+            addLabel("<html><body style='width:225px'>" + fuelWaitLine(w, s).replace("<", "&lt;") + "</body></html>",
+                     UiColors.WARNING);
         if (s.routeHalt != null)
-            addLabel("<html><body style='width:270px'>Halted: " + s.routeHalt.replace("<", "&lt;") + "</body></html>",
+            addLabel("<html><body style='width:225px'>Halted: " + s.routeHalt.replace("<", "&lt;") + "</body></html>",
                      UiColors.WARNING);
         content.add(Box.createVerticalStrut(6));
         JButton stop = new JButton("Stop route");
@@ -313,11 +317,18 @@ public class DetailPanel extends JPanel {
         }
         JButton edit = new JButton("Edit route...");
         edit.setName(TARGET_EDIT_ROUTE);
-        boolean home = s.state == ShipState.IDLE && s.route.homeSiteId().equals(s.currentSiteId);
+        boolean home = spacecolony.ui.dialogs.DispatchShipDialog.canEditRoute(s);
         edit.setEnabled(home);
-        edit.setToolTipText(home ? null : "Edit the route when the ship is home and stopped");
+        edit.setToolTipText(home ? null : "Edit the route when the ship is home");
         edit.addActionListener(e -> spacecolony.ui.dialogs.DispatchShipDialog.show(this, engine, s.id));
         content.add(edit);
+    }
+
+    /** "Waiting for fuel at Earth Hub: 48 of ≈84. It leaves by itself when the tank is ready." */
+    static String fuelWaitLine(World w, Ship s) {
+        return String.format("Waiting for fuel at %s: %.0f of ≈%.0f. It leaves by itself when the tank is ready.",
+            siteName(w, s.currentSiteId), Math.floor(s.fuelValue()),
+            Math.ceil(spacecolony.sim.phases.TransitPhase.routeFuelNeed(w, s)));
     }
 
     /** "Earth Hub ⇄ Mars Base", "Out: 30 WATER", "Back: nothing", the leave rule, and trips and leg. */
@@ -582,7 +593,7 @@ public class DetailPanel extends JPanel {
         if (b.level == 0) return UiColors.FOREGROUND_DIM;
         if (o == null || o.limit() == null) return UiColors.FOREGROUND;
         return switch (o.limit()) {
-            case LOW_YIELD, NEEDS_TECH -> UiColors.FOREGROUND;
+            case LOW_YIELD, NEEDS_TECH, RESERVED -> UiColors.FOREGROUND;
             default -> UiColors.WARNING;
         };
     }

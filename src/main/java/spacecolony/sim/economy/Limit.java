@@ -8,6 +8,8 @@ public enum Limit {
     NO_INPUT,
     /** Got some, but under 99%, of an input it needs. */
     SHORT_INPUT,
+    /** A fuel plant leaving the farms their planting stock (Plan 13). */
+    RESERVED,
     /** Power demand outran supply. */
     BROWNOUT,
     /** A farm under impact dust from a meteor strike makes less FOOD. */

@@ -192,12 +192,13 @@ public class ResourceLedgerPanel extends JPanel {
         return "; " + limitText(o);
     }
 
-    /** "no BIOMASS", "short of ORE", "brownout", "poor ORE here", "disabled". */
+    /** "no BIOMASS", "short of ORE", "leaving BIOMASS for the farms", "brownout", "poor ORE here", "disabled". */
     static String limitText(BuildingOutcome o) {
         return switch (o.limit()) {
             case DISABLED -> "damaged";
             case NO_INPUT -> "no " + o.limitResource();
             case SHORT_INPUT -> "short of " + o.limitResource();
+            case RESERVED -> "leaving " + o.limitResource() + " for the farms";
             case BROWNOUT -> "brownout";
             case DUST -> "impact dust";
             case NEEDS_TECH -> "needs Atmospheric Mining";

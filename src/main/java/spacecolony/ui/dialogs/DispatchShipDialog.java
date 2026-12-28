@@ -124,6 +124,14 @@ public class DispatchShipDialog {
             if (ship.route != null) prefill(w, ship.route);
             route.addActionListener(e -> sync(w));
             dest.addActionListener(e -> sync(w));
+            // The fuel line follows the loads as they are typed.
+            javax.swing.event.DocumentListener typed = new javax.swing.event.DocumentListener() {
+                @Override public void insertUpdate(javax.swing.event.DocumentEvent e) { sync(w); }
+                @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { sync(w); }
+                @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { sync(w); }
+            };
+            send.values().forEach(f -> f.getDocument().addDocumentListener(typed));
+            back.values().forEach(f -> f.getDocument().addDocumentListener(typed));
             sync(w);
         }
 
@@ -144,16 +152,35 @@ public class DispatchShipDialog {
             boolean on = route.isSelected();
             leave.setEnabled(on);
             back.values().forEach(f -> f.setEnabled(on));
-            fuelLine.setText(on ? roundTripText(w) : " ");
+            // Two blank lines hold the space, so ticking the box doesn't need a bigger dialog.
+            fuelLine.setText(canRoute(ship) ? "<html>&nbsp;<br>&nbsp;</html>" : " ");
+            fuelLine.setToolTipText(null);
+            fuelLine.setForeground(spacecolony.ui.UiColors.FOREGROUND_DIM);
+            if (on) showRoundTrip(w);
         }
 
-        private String roundTripText(World w) {
+        /**
+         * What the route burns next to what home makes (Plan 13 §4), amber when home makes less:
+         * "Round trip ≈84 fuel every ≈68 days, about 1.2 a day. Earth Hub made 0.9 yesterday."
+         */
+        private void showRoundTrip(World w) {
             Destination d = destinations.get((String) dest.getSelectedItem());
             Site home = w.findSite(ship.route != null ? ship.route.homeSiteId() : ship.currentSiteId);
             Site away = d == null || d.siteId() == null ? null : w.findSite(d.siteId());
-            if (home == null || away == null || away == home) return "A route runs between two colonies.";
-            double est = CommandPhase.roundTripEstimate(w, ship.shipClass, home, away, read(send), read(back));
-            return String.format("Round trip fuel ≈%.0f, taken at %s", est, home.name);
+            if (home == null || away == null || away == home) {
+                fuelLine.setText("A route runs between two colonies.");
+                return;
+            }
+            Map<Resource, Double> out = read(send), in = read(back);
+            double fuel = CommandPhase.roundTripEstimate(w, ship.shipClass, home, away, out, in);
+            long days = Math.max(1, CommandPhase.roundTripDays(w, ship.shipClass, home, away, out, in));
+            double made = fuelMade(w, home);
+            fuelLine.setText(String.format("<html>Round trip ≈%.0f fuel every ≈%d days, about %.1f a day.<br>%s made %.1f yesterday.</html>",
+                fuel, days, fuel / days, home.name.replace("&", "&amp;").replace("<", "&lt;"), made));
+            if (made < fuel / days) {
+                fuelLine.setForeground(FUEL_SHORT);
+                fuelLine.setToolTipText("The ship will wait for fuel between trips. A fuel plant turns spare BIOMASS into fuel.");
+            }
         }
 
         Outcome outcome(World w) {
@@ -167,10 +194,12 @@ public class DispatchShipDialog {
                     ? Route.LeaveRule.AFTER_5_DAYS : Route.LeaveRule.WHEN_FULL;
                 SetRouteCommand set = new SetRouteCommand(ship.id, d.siteId(), out, in, rule);
                 if (ship.route != null) {
-                    // Editing: only from home, idle or halted, where the old route can be stopped first.
-                    boolean atHome = ship.state == spacecolony.sim.ShipState.IDLE
-                        && ship.route.homeSiteId().equals(ship.currentSiteId);
-                    if (!atHome) return Outcome.refuse("Not home", EDIT_WHEN_HOME + ".");
+                    // Editing: only from home, loading or waiting, where the old route can be stopped first.
+                    if (!canEditRoute(ship)) return Outcome.refuse("Not home", EDIT_WHEN_HOME + ".");
+                    String whyNot = CommandPhase.whyNotEditRoute(w, ship, d.siteId(), out, in);
+                    if (whyNot != null)
+                        return Outcome.refuse(whyNot.startsWith("Not enough fuel") ? "Not enough fuel" : "Can't change route",
+                            whyNot + ".");
                     return Outcome.send(new StopRouteCommand(ship.id), set);
                 }
                 String why = CommandPhase.whyNotRoute(w, ship, d.siteId(), out, in);
@@ -204,6 +233,24 @@ public class DispatchShipDialog {
             return m;
         }
     }
+
+    /** A route can be edited while its ship is home: loading, waiting for fuel, or halted. */
+    public static boolean canEditRoute(Ship s) {
+        return s.route != null && s.route.homeSiteId().equals(s.currentSiteId)
+            && (s.state == spacecolony.sim.ShipState.IDLE || s.state == spacecolony.sim.ShipState.LOADING);
+    }
+
+    /** Fuel value {@code s}'s buildings made in its last day (an estimate right after a load). */
+    static double fuelMade(World w, Site s) {
+        var day = s.lastDay != null ? s.lastDay : spacecolony.sim.economy.BuildForecast.estimate(w, s);
+        double made = 0;
+        for (Resource r : spacecolony.sim.Fuels.ALL)
+            made += Math.max(0.0, day.productionNet(r)) * spacecolony.sim.Fuels.value(r);
+        return made;
+    }
+
+    /** Amber dark enough to read on the dialog's light background. */
+    static final java.awt.Color FUEL_SHORT = new java.awt.Color(0xA8, 0x55, 0x00);
 
     static final String EDIT_WHEN_HOME = "Edit the route when the ship is home";
 

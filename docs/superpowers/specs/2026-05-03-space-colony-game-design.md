@@ -95,7 +95,7 @@ Working list (final names locked in implementation plan):
 - **FOOD** — grown by farms; consumed by population
 - **BIOMASS** — input to farms (closes loop on repeat planting; can be supplemented from Earth-analog)
 - **HYDROGEN** (was FUEL) — the best ship fuel, one unit per unit of fuel value; mined at gas giants with Atmospheric Mining
-- **SYNFUEL** — ship fuel worth half a unit of hydrogen; brewed from BIOMASS by a FUEL_PLANT anywhere (Plan 10, `2026-11-01-plan-10-ship-build-times-and-fuels-design.md`)
+- **SYNFUEL** — ship fuel worth half a unit of hydrogen; brewed from BIOMASS by a FUEL_PLANT anywhere (Plan 10, `2026-11-01-plan-10-ship-build-times-and-fuels-design.md`); 1 BIOMASS makes 2 SYNFUEL, and the plant always leaves the farms ten days of planting (Plan 13)
 - **COMPONENTS** — assembled from metal + silicate; used to construct buildings, ships, maintenance
 - **ENERGY** — flow-only (not stockpiled). Production must meet consumption per tick or brownout.
 
@@ -116,10 +116,10 @@ A discrete fleet. Each ship is its own entity with:
 - Compute origin position at departure tick.
 - Predict destination position at future tick `t_dest`: solve fixed-point so that `straight_line_distance(originPos@departure, destPos@t_dest) / shipSpeed = t_dest − departure`. Converges in 2–3 iterations for circular orbits.
 - `arrivalTick = ceil(t_dest)`.
-- `fuelCost = k_fuel · (dryMass + cargoMass) · distance`. Fuel is deducted immediately at departure.
+- `fuelCost = k_fuel · fuelFactor · (dryMass + cargoMass) · distance`; `fuelFactor` is 0.5 for haulers and tankers, 1 for the rest (Plan 13). Fuel is deducted immediately at departure.
 - The dispatch command itself does an estimated-fuel check at command time (using current positions) and rejects if the ship clearly can't afford the manifest, emitting a warning event ("Ship X has insufficient fuel for this manifest"). A second check at actual departure can still abort the trip if positions have drifted enough during loading to make the trip infeasible.
 
-**Supply routes** (Plan 12, `2026-12-13-plan-12-fun-and-flow-design.md`): a hauler or tanker can run a standing round trip between two colonies, loading an outbound manifest at home and an optional return manifest away. It leaves when the load is aboard (or after 5 days with what's there), takes its return fuel at home, and halts with a ROUTE_HALTED event when a colony can't fuel the next leg; the player resumes, edits or stops it.
+**Supply routes** (Plan 12, `2026-12-13-plan-12-fun-and-flow-design.md`): a hauler or tanker can run a standing round trip between two colonies, loading an outbound manifest at home and an optional return manifest away. It leaves when the load is aboard (or after 5 days with what's there), and takes its return fuel at home. Short of fuel, it waits loaded and leaves by itself once its tank covers the trip (from home, the round trip), with a ROUTE_HALTED event after 5 days (Plan 13, `2026-12-26-plan-13-fuel-for-supply-routes-design.md`). The player can edit or stop it while it is home.
 
 Ships are built at SHIPYARD sites (Plan 10): METAL and COMPONENTS paid from the colony up front (explorer 15/5, hauler 30/10, tanker 35/10, colonizer 60/20), then 10, 20, 25 or 40 work-days; a shipyard builds one ship at a time and does its level in work each day.
 

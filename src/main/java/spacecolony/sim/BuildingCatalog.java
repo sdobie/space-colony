@@ -45,7 +45,9 @@ public final class BuildingCatalog {
     public static final double FACTORY_COMPONENTS = 0.5;
     /** Fuel plant: biomass in, synfuel out, per level per day; runs after the farms (Plan 10). */
     public static final double FUEL_PLANT_BIOMASS = 1.0;
-    public static final double FUEL_PLANT_SYNFUEL = 1.0;
+    public static final double FUEL_PLANT_SYNFUEL = 2.0;
+    /** Days of planting BIOMASS a fuel plant leaves for the colony's farms (Plan 13 §2.3). */
+    public static final double FARM_RESERVE_DAYS = 10.0;
     /** Electrolysis plant (Plan 12): ICE in, HYDROGEN out, per level per day; twice a normal building's power. */
     public static final double ELECTROLYZER_ICE = 2.0;
     public static final double ELECTROLYZER_HYDROGEN = 1.0;
@@ -105,7 +107,7 @@ public final class BuildingCatalog {
             new BuildCost(Map.of(Resource.METAL, 30.0), 5), BuildCost.of(30, 5, 5));
         add(BuildingType.FUEL_PLANT, "Fuel plant",
             "Brews synfuel from biomass. Synfuel burns at half the value of hydrogen, but any colony"
-                + " with biomass can make it. It only takes biomass the farms have left over.",
+                + " with biomass can make it. It always leaves the farms ten days of planting.",
             POWER_DRAW, List.of(
                 new Rate(Resource.BIOMASS, FUEL_PLANT_BIOMASS, Kind.INPUT),
                 new Rate(Resource.SYNFUEL, FUEL_PLANT_SYNFUEL, Kind.OUTPUT)),

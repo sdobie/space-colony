@@ -95,18 +95,8 @@ public final class TransitPhase {
                         // the manifest loaded, so shipped fuel is taken first).
                         drawFuel(origin, s, want - s.fuelValue());
                     }
-                    if (s.fuelValue() + 1e-9 < cost && s.route != null) {
-                        // A route ship halts with its load aboard and waits to be resumed (§5.4).
-                        Site to = w.findSite(s.transit.destSiteId());
-                        String toName = to != null ? to.name : s.transit.destSiteId();
-                        String trip = s.routeLeg == Route.Leg.INBOUND ? "the trip home" : "the trip to " + toName;
-                        s.routeHalt = String.format("not enough fuel for %s (need ≈%.0f, have %.0f)",
-                                                    trip, cost, s.fuelValue());
-                        s.state = ShipState.IDLE;
-                        s.transit = null;
-                        w.emit(new Event(w.tick, EventSeverity.WARNING, EventKind.ROUTE_HALTED,
-                            "Route halted: " + s.name + " at " + origin.name + ", " + s.routeHalt,
-                            origin.bodyId, origin.id, s.id));
+                    if (s.route != null && s.fuelValue() + 1e-9 < want) {
+                        waitForFuel(w, s, origin);
                         continue;
                     }
                     if (s.fuelValue() + 1e-9 < cost) {
@@ -136,6 +126,7 @@ public final class TransitPhase {
                         if (room > 0) drawFuel(origin, s, room);
                     }
                     Fuels.burn(s.tank, cost);
+                    s.fuelWaitDays = 0;
                     s.transit = new Transit(s.transit.originSiteId(), s.transit.destSiteId(),
                                             s.transit.destBodyId(), depart, arrival,
                                             Transit.snapshot(s.cargo), null);
@@ -232,6 +223,44 @@ public final class TransitPhase {
         return String.join(", ", parts.subList(0, parts.size() - 1)) + " and " + parts.get(parts.size() - 1);
     }
 
+    /** Days a route ship waits for fuel before an event says so (Plan 13 §3.2). */
+    public static final int FUEL_WAIT_EVENT_DAYS = 5;
+
+    /**
+     * A loaded route ship that can't cover its fuel yet stays LOADING and tries again tomorrow,
+     * keeping what it has taken aboard (Plan 13 §3.1).
+     */
+    private static void waitForFuel(World w, Ship s, Site at) {
+        s.fuelWaitDays++;
+        // Goods that didn't fit in storage when it arrived make the trip dearer: hand them over as room appears.
+        Map<Resource, Double> load = s.route.manifest(s.routeLeg);
+        for (Resource r : Resource.values()) {
+            double extra = s.cargo.getOrDefault(r, 0.0) - load.getOrDefault(r, 0.0);
+            double in = extra > 1e-9 ? at.accept(r, Math.min(LOAD_RATE, extra)) : 0.0;
+            if (in <= 0) continue;
+            s.cargo.merge(r, -in, Double::sum);
+            ship(at, s, Shipping.Kind.UNLOADING, r, in);
+        }
+        if (s.fuelWaitDays == FUEL_WAIT_EVENT_DAYS)
+            w.emit(new Event(w.tick, EventSeverity.WARNING, EventKind.ROUTE_HALTED,
+                String.format("%s has waited %d days for fuel at %s (needs ≈%.0f, has %.0f)",
+                    s.name, s.fuelWaitDays, at.name, routeFuelNeed(w, s), s.fuelValue()),
+                at.bodyId, at.id, s.id));
+    }
+
+    /**
+     * Fuel value a route ship loading for its current leg needs in its tank to leave today: this
+     * trip and, from home, the way back with its margin. 0 when it isn't loading for a route.
+     */
+    public static double routeFuelNeed(World w, Ship s) {
+        if (s.route == null || s.state != ShipState.LOADING || s.transit == null) return 0.0;
+        Site at = w.findSite(s.currentSiteId);
+        if (at == null) return 0.0;
+        long arrival = computeArrivalTick(w, s, w.tick);
+        return fuelCostBetweenBodies(w, s.shipClass, s.cargoMass(), at.bodyId, s.transit.destBody(w), w.tick, arrival)
+            + returnFuel(w, s, at, arrival);
+    }
+
     /** Extra on the estimated fuel for a route's way back, taken at home (Plan 12 §5.2). */
     public static final double RETURN_FUEL_MARGIN = 1.25;
 
@@ -263,6 +292,13 @@ public final class TransitPhase {
             * estimateFuelBodies(w, s.shipClass, Route.mass(s.route.inbound()), away.bodyId, origin.bodyId, arrival);
     }
 
+    /** Days to load (or unload) {@code manifest}: each resource moves up to {@link #LOAD_RATE} a day. */
+    public static long loadDays(Map<Resource, Double> manifest) {
+        double most = 0;
+        if (manifest != null) for (Double v : manifest.values()) if (v != null) most = Math.max(most, v);
+        return (long) Math.ceil(most / LOAD_RATE - 1e-9);
+    }
+
     /** Arrival tick of a trip from one body to another leaving at {@code depart}, as the transit math gives it. */
     public static long estimateArrival(World w, ShipClass c, String originBodyId, String destBodyId, long depart) {
         Transit planned = new Transit(null, null, destBodyId, depart, Transit.PENDING_ARRIVAL_TICK,
@@ -278,6 +314,7 @@ public final class TransitPhase {
         Route r = s.route;
         s.state = ShipState.LOADING;
         s.loadingDays = 0;
+        s.fuelWaitDays = 0;
         s.transit = new Transit(s.currentSiteId, r.deliverTo(s.routeLeg), null, w.tick,
                                 Transit.PENDING_ARRIVAL_TICK, Transit.snapshot(r.manifest(s.routeLeg)));
     }
@@ -345,7 +382,7 @@ public final class TransitPhase {
     private static double fuelCostBetweenBodies(World w, ShipClass c, double cargoMass,
                                                 String originBodyId, String destBodyId, long t0, long t1) {
         double dist = distanceBetweenBodiesAtTicks(w, originBodyId, destBodyId, t0, t1);
-        return FUEL_K * (c.dryMass() + cargoMass) * dist * TechEffects.fuelCostMultiplier(w.tech);
+        return FUEL_K * c.fuelFactor() * (c.dryMass() + cargoMass) * dist * TechEffects.fuelCostMultiplier(w.tech);
     }
 
     private static long computeArrivalTick(World w, Ship s, long depart) {
