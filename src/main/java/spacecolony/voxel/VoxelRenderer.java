@@ -31,6 +31,8 @@ public final class VoxelRenderer {
     private final float[] sr = new float[3], su = new float[3];
     private final float sunScale, sunCx, sunCy;
 
+    private int skyTop = 0x70A8D6, skyLow = 0xD0E0EC;
+
     private final Batch[] batches = new Batch[THREADS];
     { for (int i = 0; i < THREADS; i++) batches[i] = new Batch(); }
 
@@ -64,6 +66,9 @@ public final class VoxelRenderer {
         camX = (float) (c.x() - fx * c.dist()); camY = (float) (c.y() - fy * c.dist()); camZ = (float) (c.z() - fz * c.dist());
         focal = (float) (h / 2.0 / Math.tan(Camera.FOV / 2));
     }
+
+    /** Sky colours at the top and bottom of the view; far ground fades towards the lower one. */
+    public synchronized void sky(int top, int low) { skyTop = top; skyLow = low; }
 
     public int width() { return w; }
     public int height() { return h; }
@@ -224,7 +229,7 @@ public final class VoxelRenderer {
         float half = SHADOW / 2f;
         for (int y = y0; y < y1; y++) {
             float b = -(y + .5f - h / 2f) / focal, g = (float) y / h;
-            int sky = (int) (112 + 96 * g) << 16 | (int) (168 + 56 * g) << 8 | (int) (214 + 22 * g);
+            int sky = Mesh.mix(skyTop, skyLow, g);
             float dx0 = fx + ux * b, dy = fy + uy * b, dz0 = fz + uz * b;
             for (int x = 0, i = y * w; x < w; x++, i++) {
                 float iz = depth[i];
@@ -258,7 +263,7 @@ public final class VoxelRenderer {
                     else { float k = (float) ripple * 5; r += k; gg += k; bl += k; }
                 }
                 float haze = Math.max(0, Math.min(.28f, (z - 50) / 160f));
-                r += (190 - r) * haze; gg += (214 - gg) * haze; bl += (232 - bl) * haze;
+                r += (((skyLow >> 16) & 255) - r) * haze; gg += (((skyLow >> 8) & 255) - gg) * haze; bl += ((skyLow & 255) - bl) * haze;
                 out[i] = clamp(r) << 16 | clamp(gg) << 8 | clamp(bl);
             }
         }

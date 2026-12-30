@@ -70,7 +70,7 @@ class TutorialTargetsTest {
         assertEquals(ColonyListPanel.TARGET, TutorialScript.T_COLONY_LIST);
         assertEquals(ColonyListPanel.cardName(TutorialScript.HUB), TutorialScript.T_HUB_CARD);
         assertEquals(DetailPanel.TARGET, TutorialScript.T_DETAIL);
-        assertEquals(DetailPanel.TARGET_BUILD_BUILDING, TutorialScript.T_BUILD_BUILDING);
+        assertEquals(spacecolony.ui.colony.BuildBar.BUTTON_PREFIX + BuildingType.RESEARCH_LAB, TutorialScript.T_BUILD_LAB);
         assertEquals(DetailPanel.TARGET_BUILD_SHIP, TutorialScript.T_BUILD_SHIP);
         assertEquals(DetailPanel.TARGET_DISPATCH, TutorialScript.T_DISPATCH);
         assertEquals(DetailPanel.TARGET_FOUND_COLONY, TutorialScript.T_FOUND_COLONY);
@@ -89,7 +89,7 @@ class TutorialTargetsTest {
         expect("read-dock", DetailPanel.TARGET, null);
         Edt.run(() -> tutorial.next());
         flush();
-        expect("build-lab", DetailPanel.TARGET_BUILD_BUILDING, "Build building...");
+        expect("build-lab", TutorialScript.T_BUILD_LAB, "Lab");
 
         act(() -> { engine.enqueue(new BuildBuildingCommand(TutorialScript.HUB, BuildingType.RESEARCH_LAB)); engine.tick(); });
         expect("research", TopBar.TARGET_TECH, "Tech");

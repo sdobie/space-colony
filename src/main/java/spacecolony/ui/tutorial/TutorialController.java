@@ -101,12 +101,12 @@ public final class TutorialController implements CoachPanel.Listener {
         if (!active) return;
         JLayeredPane layers = frame.getLayeredPane();
         highlight.setBounds(0, 0, layers.getWidth(), layers.getHeight());
-        Component center = frame.centerView();
+        spacecolony.ui.MainViewPanel center = frame.centerView();
         int h = Math.min(card.preferredHeight(), Math.max(120, layers.getHeight() - 40));
         Rectangle c = center.isShowing()
             ? SwingUtilities.convertRectangle(center.getParent(), center.getBounds(), layers)
             : new Rectangle(0, 0, layers.getWidth(), layers.getHeight());
-        card.setBounds(c.x + 16, Math.max(8, c.y + c.height - h - 16), CoachPanel.WIDTH, h);
+        card.setBounds(c.x + 16, Math.max(8, c.y + c.height - center.controlsHeight() - h - 16), CoachPanel.WIDTH, h);
         card.revalidate();
         layers.repaint();
     }

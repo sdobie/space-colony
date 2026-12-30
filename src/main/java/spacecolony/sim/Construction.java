@@ -61,8 +61,11 @@ public final class Construction {
 
     /** Why {@code s} can't pay for a new {@code t} now, or null. Where it fits is {@link Placement}'s business. */
     public static String whyNotBuild(Site s, BuildingType t) {
-        return shortfallText(buildCost(t), s.stockpile);
+        return whyNotBuild(s.stockpile, t);
     }
+
+    /** As {@link #whyNotBuild(Site, BuildingType)} with {@code stock} to spend. */
+    public static String whyNotBuild(Map<Resource, Double> stock, BuildingType t) { return shortfallText(buildCost(t), stock); }
 
     public static String whyNotUpgrade(Site s, Building b) {
         if (b.level == 0 || b.isUnderConstruction()) return "Under construction";

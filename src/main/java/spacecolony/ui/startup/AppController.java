@@ -178,6 +178,9 @@ public final class AppController implements TitleScreen.Listener {
             tutorial = new TutorialController(frame, engine,
                 () -> saveOptions(options.withTutorialCompleted(true)));
         }
+        // The tutorial has the player select Earth Hub; other games open with it selected.
+        if (mode != GameSession.Mode.TUTORIAL && !world.bodies.stream().allMatch(b -> b.sites.isEmpty()))
+            engine.setSelection(spacecolony.engine.Selection.site(frame.centerView().colonyView().site().id));
         LOG.info(() -> "Started " + mode + " game: seed=" + world.seed + " tick=" + world.tick
             + (slotOrNull == null ? "" : " slot=" + slotOrNull));
     }

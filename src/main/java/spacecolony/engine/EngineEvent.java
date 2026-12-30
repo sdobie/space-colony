@@ -5,6 +5,7 @@ public sealed interface EngineEvent
     permits EngineEvent.WorldChanged,
             EngineEvent.WorldReplaced,
             EngineEvent.SelectionChanged,
+            EngineEvent.BuildingSelected,
             EngineEvent.SpeedChanged,
             EngineEvent.ViewChanged,
             EngineEvent.DebugModeChanged {
@@ -21,11 +22,14 @@ public sealed interface EngineEvent
 
     record SelectionChanged(Selection selection) implements EngineEvent {}
 
+    /** A building of the selected colony was picked out; 0 means none is any more (Plan 15). */
+    record BuildingSelected(int buildingId) implements EngineEvent {}
+
     record SpeedChanged(Speed speed) implements EngineEvent {}
 
-    /** Center-pane view changed (e.g., system map ↔ body view). */
+    /** Center-pane view changed (colony, planet or solar system). */
     record ViewChanged(View view) implements EngineEvent {
-        public enum View { SYSTEM_MAP, BODY_VIEW }
+        public enum View { COLONY_VIEW, BODY_VIEW, SYSTEM_MAP }
     }
 
     /** Debug mode toggled (Ctrl+D, --debug, or Debug menu). */

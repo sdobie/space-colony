@@ -105,6 +105,7 @@ public class SpaceColonyFrame extends JFrame {
         colonyList.setPreferredSize(new Dimension(220, 0));
         add(colonyList, BorderLayout.WEST);
         this.mainView = new MainViewPanel(engine);
+        mainView.colonyView().setDetail(hooks.options().get().colonyDetail());
         add(mainView, BorderLayout.CENTER);
         DetailPanel detail = new DetailPanel(engine);
         detail.setPreferredSize(new Dimension(330, 0));
@@ -143,6 +144,7 @@ public class SpaceColonyFrame extends JFrame {
         hooks.saveOptions().accept(updated);
         autosave.setMinutes(updated.autosaveMinutes());
         applyAutoPause();
+        mainView.colonyView().setDetail(updated.colonyDetail());
         DebugLogging.Installed logging = DebugLogging.current();
         if (logging != null) logging.setLevel(updated.logLevel());
     }
@@ -161,8 +163,8 @@ public class SpaceColonyFrame extends JFrame {
     }
 
     public TopBar topBar() { return topBar; }
-    /** The centre region (system map or body view); the tutorial card sits in its lower left. */
-    public java.awt.Component centerView() { return mainView; }
+    /** The centre region (colony, planet or solar system); the tutorial card sits in its lower left. */
+    public MainViewPanel centerView() { return mainView; }
     AutosaveTimer autosaveTimer() { return autosave; }
     public Engine engine() { return engine; }
     public GameLoop gameLoop() { return gameLoop; }

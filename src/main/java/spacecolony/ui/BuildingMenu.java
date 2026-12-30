@@ -6,6 +6,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiPredicate;
+import java.util.function.Supplier;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPopupMenu;
@@ -23,9 +24,10 @@ import spacecolony.sim.commands.UpgradeBuildingCommand;
 import spacecolony.sim.economy.BuildForecast;
 
 /**
- * The menu behind each building row's ⋯ button (Plan 8 §5.2): Upgrade, Repair, Cancel
- * construction and Demolish, each with its cost or refund. Items that can't be used now are
- * disabled with the reason as their tooltip.
+ * What can be done to a building (Plan 8 §5.2): Upgrade, Repair, Cancel construction and
+ * Demolish, each with its cost or refund. They fill the menu behind each building row's ⋯ button
+ * and the selected building's card. Those that can't be used now are disabled, with the reason as
+ * their tooltip.
  */
 public final class BuildingMenu {
     public static final String UPGRADE = "building.upgrade";
@@ -40,35 +42,53 @@ public final class BuildingMenu {
 
     private BuildingMenu() {}
 
+    /** One thing to do: {@code whyNot} is null when it can be done now, and {@code tip} may be null. */
+    public record Action(String name, String text, String whyNot, String tip, Runnable run) {
+        String tooltip() { return whyNot != null ? whyNot : tip; }
+    }
+
     public static JPopupMenu create(Engine engine, Site s, Building b) {
         JPopupMenu menu = new JPopupMenu();
+        for (Action a : actions(engine, s, b, menu::getInvoker)) {
+            JMenuItem item = new JMenuItem(a.text());
+            item.setName(a.name());
+            item.setEnabled(a.whyNot() == null);
+            item.setToolTipText(a.tooltip());
+            item.addActionListener(e -> a.run().run());
+            menu.add(item);
+        }
+        return menu;
+    }
+
+    /** {@code parent}: what the demolish question opens over. */
+    public static List<Action> actions(Engine engine, Site s, Building b, Supplier<Component> parent) {
+        List<Action> out = new ArrayList<>();
         String name = BuildingCatalog.displayName(b.type);
         if (b.level >= 1 && !b.isUnderConstruction()) {
             String text = b.level >= Construction.MAX_LEVEL ? "Upgrade"
                 : "Upgrade to L" + (b.level + 1) + " · " + Construction.upgradeCost(b.type, b.level + 1).describe();
             String why = Construction.whyNotUpgrade(s, b);
-            JMenuItem item = item(menu, UPGRADE, text, why,
-                () -> engine.enqueue(new UpgradeBuildingCommand(s.id, b.id)));
-            if (why == null) item.setToolTipText(upgradePreview(engine, s, b));
+            out.add(new Action(UPGRADE, text, why, why == null ? upgradePreview(engine, s, b) : null,
+                () -> engine.enqueue(new UpgradeBuildingCommand(s.id, b.id))));
         }
         if (!b.enabled) {
-            item(menu, REPAIR, "Repair · " + Construction.repairCost(b.type).describe(),
-                Construction.whyNotRepair(s, b), () -> engine.enqueue(new RepairBuildingCommand(s.id, b.id)));
+            out.add(new Action(REPAIR, "Repair · " + Construction.repairCost(b.type).describe(),
+                Construction.whyNotRepair(s, b), null, () -> engine.enqueue(new RepairBuildingCommand(s.id, b.id))));
         }
         if (b.isUnderConstruction()) {
             String what = b.level == 0 ? "Cancel construction" : "Cancel upgrade";
-            item(menu, CANCEL, what + " · refund " + BuildCost.describe(Construction.cancelRefund(b)), null,
-                () -> engine.enqueue(new CancelConstructionCommand(s.id, b.id)));
+            out.add(new Action(CANCEL, what + " · refund " + BuildCost.describe(Construction.cancelRefund(b)), null, null,
+                () -> engine.enqueue(new CancelConstructionCommand(s.id, b.id))));
         } else {
             Map<Resource, Double> refund = Construction.demolishRefund(b);
-            item(menu, DEMOLISH, "Demolish… · refund " + BuildCost.describe(refund), Construction.whyNotDemolish(engine.world(), s, b),
-                () -> {
+            out.add(new Action(DEMOLISH, "Demolish… · refund " + BuildCost.describe(refund),
+                Construction.whyNotDemolish(engine.world(), s, b), null, () -> {
                     String msg = "Demolish " + name + " L" + b.level + " at " + s.name + "?\nRefund: "
                         + BuildCost.describe(refund) + "." + lostNote(s, refund) + warningNote(s, b);
-                    if (confirm.test(menu.getInvoker(), msg)) engine.enqueue(new DemolishBuildingCommand(s.id, b.id));
-                });
+                    if (confirm.test(parent.get(), msg)) engine.enqueue(new DemolishBuildingCommand(s.id, b.id));
+                }));
         }
-        return menu;
+        return out;
     }
 
     /** What the colony would lose for good (Plan 14 §4), set apart by a blank line; "" when nothing. */
@@ -99,15 +119,5 @@ public final class BuildingMenu {
         parts.addAll(f.facts());
         parts.add(String.format("power %.1f made / %.1f used", f.after().powerMade, f.after().powerUsed));
         return String.join(" · ", parts);
-    }
-
-    private static JMenuItem item(JPopupMenu menu, String name, String text, String whyNot, Runnable action) {
-        JMenuItem item = new JMenuItem(text);
-        item.setName(name);
-        item.setEnabled(whyNot == null);
-        if (whyNot != null) item.setToolTipText(whyNot);
-        item.addActionListener(e -> action.run());
-        menu.add(item);
-        return item;
     }
 }

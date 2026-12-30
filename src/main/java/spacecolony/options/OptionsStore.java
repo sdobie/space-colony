@@ -32,6 +32,7 @@ public final class OptionsStore {
     static final String START_IN_DEBUG = "developer.startInDebug";
     static final String LOG_LEVEL = "developer.logLevel";
     static final String TUTORIAL_COMPLETED = "progress.tutorialCompleted";
+    static final String COLONY_DETAIL = "display.colonyDetail";
     static final String AUTO_PAUSE = "gameplay.autoPause";
 
     private static final List<Boolean> BOOLS = List.of(false, true);
@@ -70,7 +71,8 @@ public final class OptionsStore {
             pick(p, START_IN_DEBUG, BOOLS, OptionsStore::parseBool, d.startInDebug()),
             pick(p, LOG_LEVEL, Options.LOG_LEVELS, Level::parse, d.logLevel()),
             pick(p, TUTORIAL_COMPLETED, BOOLS, OptionsStore::parseBool, d.tutorialCompleted()),
-            autoPause(p.getProperty(AUTO_PAUSE), d.autoPause()));
+            autoPause(p.getProperty(AUTO_PAUSE), d.autoPause()),
+            pick(p, COLONY_DETAIL, List.of(ColonyDetail.values()), ColonyDetail::valueOf, d.colonyDetail()));
     }
 
     /** Writes atomically (a temp file moved into place), creating the directory if needed. */
@@ -86,6 +88,7 @@ public final class OptionsStore {
         p.setProperty(LOG_LEVEL, o.logLevel().getName());
         p.setProperty(TUTORIAL_COMPLETED, Boolean.toString(o.tutorialCompleted()));
         p.setProperty(AUTO_PAUSE, String.join(",", o.autoPause().stream().map(Enum::name).toList()));
+        p.setProperty(COLONY_DETAIL, o.colonyDetail().name());
         Path dir = file.toAbsolutePath().getParent();
         if (dir != null) Files.createDirectories(dir);
         Path tmp = file.resolveSibling(file.getFileName() + ".tmp");

@@ -39,6 +39,9 @@ public class Simulator {
     /** Drop all pending commands. Used by {@link spacecolony.engine.Engine#reset} on world swap. */
     public void clearCommands() { commandQueue.clear(); }
 
+    /** The commands waiting for the next {@link #advance}, oldest first. */
+    public java.util.List<Command> queued() { return java.util.List.copyOf(commandQueue); }
+
     /** Commands enqueued but not yet drained by the next {@link #advance}. */
     public int queueDepth() { return commandQueue.size(); }
 

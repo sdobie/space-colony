@@ -22,7 +22,7 @@ import spacecolony.sim.Site;
 import spacecolony.sim.TechState;
 import spacecolony.sim.economy.BuildForecast;
 
-/** The build dialog's right-hand card: what a building does, and what it would do here. */
+/** The build bar's card: what a building does, and what it would do here. */
 public class BuildingInfoPanel extends JPanel implements Scrollable {
     public static final String NAME = "build.info";
     public static final String COST = "build.cost";
@@ -204,7 +204,7 @@ public class BuildingInfoPanel extends JPanel implements Scrollable {
         if (c instanceof java.awt.Container k) for (Component child : k.getComponents()) collect(child, sb);
     }
 
-    // Scrollable: fit the dialog's width and scroll only vertically.
+    // Scrollable: fit the card's width and scroll only vertically.
     @Override public Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
     @Override public int getScrollableUnitIncrement(java.awt.Rectangle r, int o, int d) { return 16; }
     @Override public int getScrollableBlockIncrement(java.awt.Rectangle r, int o, int d) { return r.height; }

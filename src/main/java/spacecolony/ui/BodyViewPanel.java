@@ -77,9 +77,6 @@ public class BodyViewPanel extends JPanel {
 
         JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT));
         top.setOpaque(false);
-        JButton back = new JButton("← Back to system map");
-        back.addActionListener(e -> engine.setView(EngineEvent.ViewChanged.View.SYSTEM_MAP));
-        top.add(back);
         overlayPicker.setFocusable(false);
         overlayPicker.addActionListener(e -> {
             if (syncingPicker) return;

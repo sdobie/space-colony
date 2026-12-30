@@ -24,7 +24,8 @@ public final class TutorialScript {
     public static final String T_GOALS = "topbar.goals";
     public static final String T_COLONY_LIST = "colonylist";
     public static final String T_DETAIL = "detail";
-    public static final String T_BUILD_BUILDING = "detail.buildBuilding";
+    /** The build bar's research lab button (BuildBar.BUTTON_PREFIX + RESEARCH_LAB). */
+    public static final String T_BUILD_LAB = "build.RESEARCH_LAB";
     public static final String T_BUILD_SHIP = "detail.buildShip";
     public static final String T_DISPATCH = "detail.dispatch";
     public static final String T_FOUND_COLONY = "detail.foundColony";
@@ -49,22 +50,25 @@ public final class TutorialScript {
                 List.of(T_X1), null,
                 c -> c.speed() != Speed.PAUSED),
             auto("select-hub", "Look at your base",
-                "<p>Click <b>Earth Hub</b> in the colony list on the left.</p>",
+                "<p>The middle of the screen is Earth Hub itself. Drag to move, right-drag to turn and use"
+                + " the wheel to zoom.</p>"
+                + "<p>Then click <b>Earth Hub</b> in the colony list on the left, or any building.</p>",
                 List.of(T_HUB_CARD, T_COLONY_LIST), null,
                 c -> Selection.site(HUB).equals(c.selection())),
             manual("read-dock", "Reading a colony",
                 "<p>The panel on the right shows the selected colony: population against its cap,"
                 + " morale, each resource's stock, its net change per day and how long it will last.</p>"
                 + "<p>Click a resource to see what makes and uses it. Keep an eye on food and water."
-                + " When they run out, morale and population fall.</p>",
+                + " When they run out, morale and population fall.</p>"
+                + "<p>Click a building in the colony to see how it's doing, and to upgrade or repair it.</p>",
                 List.of(T_DETAIL)),
             auto("build-lab", "Build a research lab",
-                "<p>Research needs a lab. With Earth Hub selected, click <b>Build building...</b>,"
-                + " pick <b>Research lab</b> and press <b>Build</b>. The card on the right shows what"
-                + " each building makes and uses, and what it would change at this colony.</p>"
-                + "<p>Buildings cost METAL and COMPONENTS from the colony's stock and take a few days to"
-                + " finish; the building's row counts them down.</p>",
-                List.of(T_BUILD_BUILDING), "Select Earth Hub in the colony list first.",
+                "<p>Research needs a lab. Click <b>Lab</b> in the bar along the bottom, then click a clear"
+                + " spot where the outline turns green. <b>R</b> turns it. Hold the mouse over a button to see"
+                + " what that building makes and uses, and what it would change here.</p>"
+                + "<p>Buildings cost METAL and COMPONENTS from the colony's stock and take a few days to go"
+                + " up. Watch the crane.</p>",
+                List.of(T_BUILD_LAB), "Open the Colony tab above first.",
                 c -> hasBuilding(c.world(), BuildingType.RESEARCH_LAB)),
             auto("research", "Start researching",
                 "<p>Open <b>Tech</b> in the top bar and click any tech without a lock. Research points"

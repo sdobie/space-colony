@@ -45,7 +45,6 @@ import spacecolony.sim.World;
 import spacecolony.ui.SpaceColonyFrame;
 import spacecolony.ui.TechModal;
 import spacecolony.ui.ResourceLedgerPanel;
-import spacecolony.ui.dialogs.BuildBuildingDialog;
 import spacecolony.ui.dialogs.DispatchShipDialog;
 import spacecolony.world.WorldGenerator;
 
@@ -123,16 +122,9 @@ public class PlayTestDriver {
         tick(1);
         int capBefore = site("site-earth-hub").populationCap;
 
-        // Drive the real Build dialog: look at Farm's forecast, then pick Habitat and build it.
-        expect(dlg -> {
-            JList<?> list = find(dlg, JList.class, c -> BuildBuildingDialog.LIST.equals(c.getName()));
-            list.setSelectedValue(BuildingCatalog.get(BuildingType.FARM), true);
-            shotQuiet(((JDialog) dlg).getRootPane(), "02-build-dialog");
-            shotQuiet(((JDialog) dlg).getRootPane(), "08-build-cost");
-            list.setSelectedValue(BuildingCatalog.get(BuildingType.HABITAT), true);
-            clickButton(dlg, BuildBuildingDialog.OK_LABEL);
-        });
-        runModal(() -> BuildBuildingDialog.show(frame, engine, "site-earth-hub"));
+        // Build from the bar: look at Farm's forecast, then order a Habitat.
+        hoverCard(BuildingType.FARM, "02-build-card");
+        order(BuildingType.HABITAT);
 
         // A habitat takes 5 days to build; the command applies on the first tick.
         tick(6);
@@ -179,14 +171,28 @@ public class PlayTestDriver {
             "2c. Building menu offers upgrade and demolish", items[0]);
     }
 
-    static void step3_miningTech() throws Exception {
-        // A lab is needed for research to accumulate points; build it via the real dialog.
-        expect(dlg -> {
-            find(dlg, JList.class, c -> BuildBuildingDialog.LIST.equals(c.getName()))
-                .setSelectedValue(BuildingCatalog.get(BuildingType.RESEARCH_LAB), true);
-            clickButton(dlg, BuildBuildingDialog.OK_LABEL);
+    /** Presses the bar's button and puts the building on the colony's best spot. */
+    static void order(BuildingType t) throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            find(frame.getRootPane(), javax.swing.JToggleButton.class, b -> (spacecolony.ui.colony.BuildBar.BUTTON_PREFIX + t).equals(b.getName())).doClick();
+            var p = spacecolony.sim.Placement.bestSpot(engine.world(), site("site-earth-hub"), t);
+            engine.enqueue(new spacecolony.sim.commands.BuildBuildingCommand("site-earth-hub", t, p.x(), p.z(), p.turn()));
         });
-        runModal(() -> BuildBuildingDialog.show(frame, engine, "site-earth-hub"));
+    }
+
+    static void hoverCard(BuildingType t, String shot) throws Exception {
+        for (int id : new int[] {java.awt.event.MouseEvent.MOUSE_ENTERED, java.awt.event.MouseEvent.MOUSE_EXITED}) {
+            SwingUtilities.invokeAndWait(() -> {
+                javax.swing.JToggleButton b = find(frame.getRootPane(), javax.swing.JToggleButton.class, x -> (spacecolony.ui.colony.BuildBar.BUTTON_PREFIX + t).equals(x.getName()));
+                b.dispatchEvent(new java.awt.event.MouseEvent(b, id, 0, 0, 5, 5, 0, false));
+            });
+            if (id == java.awt.event.MouseEvent.MOUSE_ENTERED) shot(frame.getRootPane(), shot);
+        }
+    }
+
+    static void step3_miningTech() throws Exception {
+        // A lab is needed for research to accumulate points; build it via the build bar.
+        order(BuildingType.RESEARCH_LAB);
         tick(6); // five days to build
 
         double before = oreDeltaOneTick();

@@ -117,12 +117,18 @@ public class StartupDriver {
 
         expectStep(frame, 5);
         tutorialShot(frame, 5, "build-lab");
-        click(target(frame, TutorialScript.T_BUILD_BUILDING));
-        JDialog build = waitForDialog("");
-        if (build != null) {
-            onEdt(() -> find(build, javax.swing.JList.class, c -> spacecolony.ui.dialogs.BuildBuildingDialog.LIST.equals(c.getName()))
-                .setSelectedValue(spacecolony.sim.BuildingCatalog.get(spacecolony.sim.BuildingType.RESEARCH_LAB), true));
-            click(button(build, spacecolony.ui.dialogs.BuildBuildingDialog.OK_LABEL));
+        click(target(frame, TutorialScript.T_BUILD_LAB));
+        Thread.sleep(300);
+        // Try spots across the view until one is clear ground.
+        spacecolony.ui.colony.ColonyViewPanel land = frame.centerView().colonyView();
+        for (int i = 1; i < 60 && frame.engine().queuedCommands().isEmpty() && frame.engine().world()
+                .findSite(TutorialScript.HUB).buildings.size() == 5; i++) {
+            java.awt.Point at = new java.awt.Point(land.getWidth() * (2 + i % 7) / 10, land.getHeight() * (3 + i % 5) / 10);
+            onEdt(() -> {
+                for (int id : new int[] {java.awt.event.MouseEvent.MOUSE_PRESSED, java.awt.event.MouseEvent.MOUSE_RELEASED})
+                    land.dispatchEvent(new java.awt.event.MouseEvent(land, id, System.currentTimeMillis(), 0, at.x, at.y, 1,
+                        false, java.awt.event.MouseEvent.BUTTON1));
+            });
         }
 
         expectStep(frame, 6);

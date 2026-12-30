@@ -19,18 +19,18 @@ import spacecolony.engine.Speed;
 public record Options(Speed startSpeed, int autosaveMinutes, boolean confirmQuit,
                       boolean showSplash, boolean startMaximized, int uiScalePercent,
                       boolean startInDebug, Level logLevel, boolean tutorialCompleted,
-                      Set<AutoPauseGroup> autoPause) {
+                      Set<AutoPauseGroup> autoPause, ColonyDetail colonyDetail) {
     public Options {
         autoPause = Collections.unmodifiableSet(autoPause.isEmpty()
             ? EnumSet.noneOf(AutoPauseGroup.class) : EnumSet.copyOf(autoPause));
     }
 
-    /** With the default auto-pause groups. */
+    /** With the default auto-pause groups and colony detail. */
     public Options(Speed startSpeed, int autosaveMinutes, boolean confirmQuit,
                    boolean showSplash, boolean startMaximized, int uiScalePercent,
                    boolean startInDebug, Level logLevel, boolean tutorialCompleted) {
         this(startSpeed, autosaveMinutes, confirmQuit, showSplash, startMaximized, uiScalePercent,
-             startInDebug, logLevel, tutorialCompleted, AutoPauseGroup.DEFAULTS);
+             startInDebug, logLevel, tutorialCompleted, AutoPauseGroup.DEFAULTS, ColonyDetail.SHARP);
     }
 
     public static final List<Speed> START_SPEEDS = List.of(Speed.PAUSED, Speed.X1);
@@ -43,12 +43,12 @@ public record Options(Speed startSpeed, int autosaveMinutes, boolean confirmQuit
 
     public Options withTutorialCompleted(boolean done) {
         return new Options(startSpeed, autosaveMinutes, confirmQuit, showSplash, startMaximized,
-            uiScalePercent, startInDebug, logLevel, done, autoPause);
+            uiScalePercent, startInDebug, logLevel, done, autoPause, colonyDetail);
     }
 
     public Options withAutoPause(Set<AutoPauseGroup> groups) {
         return new Options(startSpeed, autosaveMinutes, confirmQuit, showSplash, startMaximized,
-            uiScalePercent, startInDebug, logLevel, tutorialCompleted, groups);
+            uiScalePercent, startInDebug, logLevel, tutorialCompleted, groups, colonyDetail);
     }
 
     /** Every option back to its default except tutorial progress. */

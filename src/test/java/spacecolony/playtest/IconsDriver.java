@@ -7,7 +7,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 import javax.imageio.ImageIO;
-import javax.swing.JDialog;
 import javax.swing.SwingUtilities;
 import spacecolony.engine.Engine;
 import spacecolony.engine.Selection;
@@ -19,12 +18,11 @@ import spacecolony.sim.Ship;
 import spacecolony.sim.ShipClass;
 import spacecolony.sim.Simulator;
 import spacecolony.ui.SpaceColonyFrame;
-import spacecolony.ui.dialogs.BuildBuildingDialog;
 import spacecolony.world.WorldGenerator;
 
 /**
  * Screenshots of the resource and building icons: the full set, Earth Hub's detail panel and
- * left column, a hauler's cargo and the build dialog. Run via {@code ./gradlew iconsShot};
+ * left column, a hauler's cargo. Run via {@code ./gradlew iconsShot};
  * screenshots land in build/playtest/icons.
  */
 public class IconsDriver {
@@ -60,15 +58,7 @@ public class IconsDriver {
         Thread.sleep(300);
         PlayTestDriver.shot(frame[0].getRootPane(), "icons-02-ship-cargo");
 
-        JDialog[] dialog = new JDialog[1];
-        SwingUtilities.invokeAndWait(() -> {
-            dialog[0] = BuildBuildingDialog.create(frame[0], engine[0], "site-earth-hub");
-            dialog[0].setModal(false);
-            dialog[0].setVisible(true);
-        });
-        Thread.sleep(500);
-        PlayTestDriver.shot(dialog[0].getRootPane(), "icons-03-build-dialog");
-        SwingUtilities.invokeAndWait(() -> { dialog[0].dispose(); frame[0].dispose(); });
+        SwingUtilities.invokeAndWait(() -> frame[0].dispose());
         System.exit(0);
     }
 
