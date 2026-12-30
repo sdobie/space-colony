@@ -189,3 +189,11 @@ tasks.register<JavaExec>("deadEndShot") {
     mainClass = "spacecolony.playtest.DeadEndDriver"
     jvmArgs("-ea")
 }
+
+/** Plan 15 design: a throwaway preview of the 3D colony view, not wired to the game. */
+tasks.register<JavaExec>("colonyPrototype") {
+    group = "application"
+    description = "Fly around the 3D colony view prototype and place buildings in it."
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass = "spacecolony.prototype.ColonyPrototype"
+}
