@@ -382,4 +382,36 @@ class PanelSmokeTest {
             g.dispose();
         }
     }
+
+    @Test
+    void selectedBuilding_getsACardWithItsActions() throws Exception {
+        Edt.run(() -> {
+            Engine engine = new Engine(WorldGenerator.generate(1L));
+            DetailPanel panel = new DetailPanel(engine);
+            engine.setSelection(Selection.site("site-earth-hub"));
+            assertNull(named(panel, DetailPanel.TARGET_SELECTED));
+            engine.selectBuilding(2);
+            java.awt.Container card = (java.awt.Container) named(panel, DetailPanel.TARGET_SELECTED);
+            javax.swing.JButton upgrade = (javax.swing.JButton) named(card, BuildingMenu.UPGRADE);
+            assertTrue(upgrade.isEnabled());
+            assertNotNull(named(card, BuildingMenu.DEMOLISH));
+            upgrade.doClick();
+            engine.tick();
+            assertTrue(engine.world().findSite("site-earth-hub").findBuilding(2).isUnderConstruction());
+            assertNotNull(named((java.awt.Container) named(panel, DetailPanel.TARGET_SELECTED), BuildingMenu.CANCEL));
+            engine.setSelection(Selection.body("earth"));
+            assertEquals(0, engine.selectedBuilding());
+        });
+    }
+
+    private static java.awt.Component named(java.awt.Container c, String name) {
+        for (java.awt.Component k : c.getComponents()) {
+            if (name.equals(k.getName())) return k;
+            if (k instanceof java.awt.Container kc) {
+                java.awt.Component hit = named(kc, name);
+                if (hit != null) return hit;
+            }
+        }
+        return null;
+    }
 }

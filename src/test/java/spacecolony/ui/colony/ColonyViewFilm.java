@@ -25,7 +25,7 @@ public final class ColonyViewFilm {
     public static void ghost(ColonyViewPanel v, BuildingType t) {
         v.pick(t);
         v.dispatchEvent(new MouseEvent(v, t == null ? MouseEvent.MOUSE_EXITED : MouseEvent.MOUSE_MOVED, 0, 0,
-            v.getWidth() * 3 / 10, v.getHeight() * 5 / 10, 0, false));
+            v.getWidth() * 22 / 100, v.getHeight() * 66 / 100, 0, false));
     }
 
     public static void shoot(File dir) throws Exception {

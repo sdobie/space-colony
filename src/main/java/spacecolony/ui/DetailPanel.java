@@ -191,11 +191,11 @@ public class DetailPanel extends JPanel {
             ledgerSiteId = s.id;
         }
         DayReport day = s.lastDay != null ? s.lastDay : BuildForecast.estimate(engine.world(), s);
+        Building picked = s.findBuilding(engine.selectedBuilding());
+        if (picked != null) content.add(buildingCard(s, picked, day, tech));
         ledger.update(s, day);
         content.add(ledger);
         content.add(Box.createVerticalStrut(6));
-        Building picked = s.findBuilding(engine.selectedBuilding());
-        if (picked != null) content.add(buildingCard(s, picked, day, tech));
         addLabel("Buildings  " + s.buildings.size(),
             UiColors.FOREGROUND_DIM);
         for (int i = 0; i < s.buildings.size(); i++) {
@@ -512,12 +512,18 @@ public class DetailPanel extends JPanel {
         title.setFont(title.getFont().deriveFont(java.awt.Font.BOLD));
         title.setAlignmentX(LEFT_ALIGNMENT);
         card.add(title);
-        JTextArea state = wrappingText(rowText(engine.world(), s, b, buildingText(b, o, day, tech)), buildingColor(b, o), null);
-        state.setAlignmentX(LEFT_ALIGNMENT);
-        card.add(state);
+        // The row's words without the name, which the title has already said.
+        String words = rowText(engine.world(), s, b, buildingText(b, o, day, tech)).strip();
+        words = words.startsWith(title.getText()) ? words.substring(title.getText().length()).strip() : words;
+        if (!words.isEmpty()) {
+            JTextArea state = wrappingText(words, buildingColor(b, o), null);
+            state.setAlignmentX(LEFT_ALIGNMENT);
+            card.add(state);
+        }
         for (BuildingMenu.Action a : BuildingMenu.actions(engine, s, b, () -> this)) {
             card.add(Box.createVerticalStrut(4));
-            JButton button = new JButton(a.text());
+            // What it does, then what it costs, on two lines: together they are wider than the column.
+            JButton button = new JButton("<html><center>" + a.text().replaceFirst(" · ", "<br>") + "</center></html>");
             button.setName(a.name());
             button.setEnabled(a.whyNot() == null);
             button.setToolTipText(a.tooltip());

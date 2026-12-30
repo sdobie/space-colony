@@ -3,7 +3,6 @@ package spacecolony.ui;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.FlowLayout;
-import java.awt.Font;
 import java.util.EnumMap;
 import java.util.Map;
 import javax.swing.BorderFactory;
@@ -65,10 +64,7 @@ public class MainViewPanel extends JPanel {
 
     private void show(View v) {
         cards.show(stage, v.name());
-        tabs.forEach((k, tab) -> {
-            tab.setSelected(k == v);
-            tab.setFont(tab.getFont().deriveFont(k == v ? Font.BOLD : Font.PLAIN));
-        });
+        tabs.forEach((k, tab) -> tab.setSelected(k == v));
     }
 
     /** A tab was clicked: show its view, with something selected for it to show. */
