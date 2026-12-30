@@ -73,6 +73,8 @@ public class DetailPanel extends JPanel {
              || e instanceof EngineEvent.BuildingSelected
              || e instanceof EngineEvent.WorldChanged
              || e instanceof EngineEvent.WorldReplaced) refresh();
+            // The selected building's card is near the top: bring it into sight.
+            if (e instanceof EngineEvent.BuildingSelected) scroll.getVerticalScrollBar().setValue(0);
         });
         refresh();
     }
@@ -546,7 +548,11 @@ public class DetailPanel extends JPanel {
     /** Label-styled text that wraps at word boundaries to the column's width instead of widening it. */
     static JTextArea wrappingText(String text, java.awt.Color fg, String tooltip) {
         // The indent is a border, not the text's leading spaces, so wrapped lines line up with the first.
-        JTextArea area = new JTextArea(text.stripLeading());
+        JTextArea area = new JTextArea();
+        // A caret that follows its text scrolls the whole column to the last row on every refresh.
+        if (area.getCaret() instanceof javax.swing.text.DefaultCaret c)
+            c.setUpdatePolicy(javax.swing.text.DefaultCaret.NEVER_UPDATE);
+        area.setText(text.stripLeading());
         area.setLineWrap(true);
         area.setWrapStyleWord(true);
         area.setEditable(false);

@@ -404,6 +404,30 @@ class PanelSmokeTest {
         });
     }
 
+    @Test
+    void refreshing_leavesTheColumnWhereItWasScrolled() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeFalse(java.awt.GraphicsEnvironment.isHeadless());
+        javax.swing.JFrame[] frame = new javax.swing.JFrame[1];
+        javax.swing.JScrollPane[] scroll = new javax.swing.JScrollPane[1];
+        try {
+            Edt.run(() -> {
+                Engine engine = new Engine(WorldGenerator.generate(1L));
+                DetailPanel panel = new DetailPanel(engine);
+                frame[0] = new javax.swing.JFrame();
+                frame[0].add(panel);
+                frame[0].setSize(340, 300);
+                frame[0].setVisible(true);
+                engine.setSelection(Selection.site("site-earth-hub"));
+                engine.selectBuilding(2);
+                scroll[0] = (javax.swing.JScrollPane) panel.getComponent(0);
+            });
+            for (int i = 0; i < 5; i++) { Thread.sleep(60); Edt.run(() -> {}); }
+            Edt.run(() -> assertEquals(0, scroll[0].getVerticalScrollBar().getValue()));
+        } finally {
+            Edt.run(() -> { if (frame[0] != null) frame[0].dispose(); });
+        }
+    }
+
     private static java.awt.Component named(java.awt.Container c, String name) {
         for (java.awt.Component k : c.getComponents()) {
             if (name.equals(k.getName())) return k;

@@ -66,7 +66,7 @@ Bodies are 2D heliocentric. Moons orbit their parent. This is enough to give "la
 
 A **Body** has a fixed orbit, type, mass, radius, surface seed, resource yield map, and a list of **Sites**.
 
-A **Site** is a single colony located at a `(lat, lon)` on a body. It has aggregate stats — population, morale, stockpile, production rates — not a building grid. A body can host multiple sites at different locations; resource yields differ by location.
+A **Site** is a single colony located at a `(lat, lon)` on a body. It has aggregate stats — population, morale, stockpile, production rates — and its buildings stand on a tile map of their own (Plan 15). A body can host multiple sites at different locations; resource yields differ by location.
 
 A site holds a list of **Buildings**. Each building has a type and a level. Building types in v1:
 - HABITAT — population cap (150 per level since Plan 12)
@@ -79,9 +79,9 @@ A site holds a list of **Buildings**. Each building has a type and a level. Buil
 - RESEARCH_LAB — produces research points
 - ELECTROLYZER ("Electrolysis plant", Plan 12) — splits 2 ICE into 1 HYDROGEN per level, draws 4 power per level, runs after refineries
 
-Buildings are abstract: no on-surface placement, no adjacency rules. A site is one entity with a list of building entries.
+Every building stands on the land (Plan 15). `world.ColonyMap` gives each colony a 56 × 56 tile map from the game's seed, and `sim.Placement` decides where a building may go: its footprint (`sim.Footprint`) must be flat, dry, inside the map and clear of other buildings, and a mine needs ore close by. A building keeps its tile and quarter turn (`x`, `z`, `turn`). There are no slots and no adjacency bonuses: land, materials and power are the limits.
 
-Per-level rates, power draw and player-facing descriptions live in `sim.BuildingCatalog` (Plan 7); `sim.economy.SiteEconomy` computes a colony's day from them. Costs, build times, slots, upgrades, repair and demolition (Plan 8): see `sim.Construction` and `BuildingCatalog`. A FACTORY makes COMPONENTS from METAL + SILICATE. Demolishing the last working mine, farm, factory, power plant or metal or water maker warns first (Plan 14).
+Per-level rates, power draw and player-facing descriptions live in `sim.BuildingCatalog` (Plan 7); `sim.economy.SiteEconomy` computes a colony's day from them. Costs, build times, upgrades, repair and demolition (Plan 8): see `sim.Construction` and `BuildingCatalog`. A FACTORY makes COMPONENTS from METAL + SILICATE. Demolishing the last working mine, farm, factory, power plant or metal or water maker warns first (Plan 14).
 
 ### 3.6 Resources (~10)
 
@@ -181,13 +181,14 @@ Effects are concrete state mutations and are emitted to the event log.
 - `spacecolony.world` — world generation: orbital layout (constants), per-body resource maps, surface seeds.
 - `spacecolony.engine` — `GameLoop`, `CommandQueue`, `EventBus`. Bridges UI ↔ sim.
 - `spacecolony.save` — JSON serialization (hand-rolled, stdlib only).
-- `spacecolony.ui` — Swing panels, top-level `SpaceColonyApp`.
+- `spacecolony.voxel` — software renderer for voxel scenes: meshes, camera, shadows, picking (Plan 15).
+- `spacecolony.ui` — Swing panels, top-level `SpaceColonyApp`. `ui.colony` holds the colony view, its models and the build bar.
 - `spacecolony.render` — adapted `SphereRenderer`, `SimplexNoise`, `PlanetGenerator` from `planet-map`.
 - `spacecolony.debug` — debug overlay, object inspector, log viewer (only loaded when debug mode is on).
 
 ### 4.3 Threading
 
-Single-threaded: game loop on a Swing `Timer` on the EDT. Simulator is fast enough at v1 scale (handful of bodies, dozens of ships) that a worker thread is unnecessary and would introduce concurrency bugs around saves and rendering.
+The game loop runs on a Swing `Timer` on the EDT. The one other thread draws the colony view, from immutable `ColonySnapshot`s, so it never reads the `World` (Plan 15). Simulator is fast enough at v1 scale (handful of bodies, dozens of ships) that a worker thread is unnecessary and would introduce concurrency bugs around saves and rendering.
 
 ## 5. Sim data model (`spacecolony.sim`)
 
@@ -259,9 +260,13 @@ Top-level frame `SpaceColonyApp extends JFrame` with `BorderLayout`:
 
 - **NORTH** — `TopBar`: tick counter, in-game date, speed buttons (⏸ 1× 4× 16×), credits, menu (Save / Load / New / Tech / Goals / Debug).
 - **WEST** — `ColonyListPanel`: scrollable list of all sites and ships, color-coded for warnings. Click selects.
-- **CENTER** — `MainViewPanel` (CardLayout): `SystemMapPanel` (default) ↔ `BodyViewPanel`.
+- **CENTER** — `MainViewPanel`: Colony (`ColonyViewPanel`, the default), Planet (`BodyViewPanel`) and Solar system (`SystemMapPanel`) tabs.
 - **EAST** — `DetailPanel`: contextual detail for current selection. Includes `SphereMiniRenderer` for body selections.
 - **SOUTH** — `EventStripPanel`: recent events, color-coded by severity.
+
+### 7.0 ColonyViewPanel (Plan 15)
+
+The selected colony as a 3D voxel world: drag to pan, right-drag to turn, wheel to zoom. `BuildBar` along the bottom lists the buildings with their costs, and hovering shows the forecast. Picking one shows a ghost that is green where it can stand and red, with the reason, where it can't; R turns it, click builds, Shift-click builds several, Esc cancels. Clicking a building selects it, and `DetailPanel` shows its card with upgrade, repair, cancel and demolish. *Colony detail* in Options trades sharpness for speed.
 
 ### 7.1 SystemMapPanel
 
@@ -269,7 +274,7 @@ Custom `paintComponent` renders: starfield, sun, faint orbit circles, bodies at 
 
 ### 7.2 BodyViewPanel
 
-Adapted `SphereRenderer` from `planet-map` shows the rotating body full-screen. Site markers projected to lat/lon. Click marker to select. "Place site here" mode (when player has a colonizer ship at the body) lets the player click a lat/lon to plant a new site. "Back to system map" button.
+Adapted `SphereRenderer` from `planet-map` shows the rotating body full-screen. Site markers projected to lat/lon. Click marker to select. "Place site here" mode (when player has a colonizer ship at the body) lets the player click a lat/lon to plant a new site.
 
 ### 7.3 DetailPanel
 

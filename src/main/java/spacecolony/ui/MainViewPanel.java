@@ -2,6 +2,7 @@ package spacecolony.ui;
 
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.util.EnumMap;
 import java.util.Map;
@@ -44,7 +45,13 @@ public class MainViewPanel extends JPanel {
         strip.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, UiColors.PANEL_BORDER));
         ButtonGroup group = new ButtonGroup();
         for (View v : View.values()) {
-            JToggleButton tab = new JToggleButton(label(v));
+            JToggleButton tab = new JToggleButton(label(v)) {
+                // Some screens draw the font a little wider than it measures, which would cut the name short.
+                @Override public Dimension getPreferredSize() {
+                    Dimension d = super.getPreferredSize();
+                    return new Dimension(d.width + 12, d.height);
+                }
+            };
             tab.setName(TAB_PREFIX + v);
             tab.setFocusable(false);
             tab.addActionListener(e -> open(v));

@@ -38,10 +38,14 @@ import spacecolony.world.WorldGenerator;
  */
 public class ContinuousPlayTester {
 
-    /** How the script plays a seed. */
-    /** Land no longer runs out as fast as the tester would like to build: it stops here by choice. */
-    static final int SLOTS = 16;
+    /**
+     * The most buildings the script puts up in a colony. The game stops at the land (Plan 15), but a
+     * script with room for 16 plants farms until the hub runs out of WATER; ten keeps its games
+     * comparable with those from before. -Dpt.slots=16 plays the crowded game.
+     */
+    static final int SLOTS = Integer.getInteger("pt.slots", 10);
 
+    /** How the script plays a seed. */
     enum Style {
         /** Keep every colony fed, powered and growing; one colonizer at a time. */
         BALANCED,
@@ -759,6 +763,7 @@ public class ContinuousPlayTester {
     }
 
     static Plan build(World w, Site s, BuildingType t, String why) {
+        if (s.buildings.size() >= SLOTS) return null;
         if (Construction.whyNotBuild(s, t) != null) return null;
         var spot = Placement.bestSpot(w, s, t);
         if (spot == null) return null;
