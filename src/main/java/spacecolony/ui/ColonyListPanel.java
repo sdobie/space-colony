@@ -38,6 +38,7 @@ import spacecolony.render.ResourceGlyphs;
 import spacecolony.render.ShipSprites;
 import spacecolony.render.SphereRenderer;
 import spacecolony.sim.Body;
+import spacecolony.sim.DeadEnd;
 import spacecolony.sim.Resource;
 import spacecolony.sim.Ship;
 import spacecolony.sim.ShipState;
@@ -157,13 +158,14 @@ public class ColonyListPanel extends JPanel {
     }
 
     /**
-     * Red when FOOD or WATER is gone; amber when either runs out within 10 days or a
+     * Red when FOOD or WATER is gone; amber when the colony is stuck, either runs out within 10 days or a
      * building sat short of an input yesterday.
      */
     static Color rowColor(Site s) {
         double food = s.stockpile.getOrDefault(Resource.FOOD, 0.0);
         double water = s.stockpile.getOrDefault(Resource.WATER, 0.0);
         if (food < 1e-6 || water < 1e-6) return UiColors.ERROR;
+        if (DeadEnd.isDeclared(s)) return UiColors.WARNING;
         DayReport d = s.lastDay;
         if (d == null) return UiColors.FOREGROUND;
         if (soon(s, Resource.FOOD, d) || soon(s, Resource.WATER, d)) return UiColors.WARNING;
@@ -558,6 +560,9 @@ public class ColonyListPanel extends JPanel {
         }
     }
 
+    /** Shown on a colony's card in place of its population while it is stuck (Plan 14 §5). */
+    static final String STUCK_TEXT = "stuck: needs materials";
+
     private final class ColonyCard extends Card {
         ColonyCard(Selection sel) { super(sel, 62); }
 
@@ -578,7 +583,13 @@ public class ColonyListPanel extends JPanel {
 
             int x = 14 + ICON + 10;
             title(g, s.name, status, null, x, 20);
-            dim(g, (body != null ? body.name : s.bodyId) + " · pop " + s.population + "/" + s.populationCap, x, 35);
+            if (DeadEnd.isDeclared(s)) {
+                g.setFont(getFont().deriveFont(Font.PLAIN, 11f));
+                g.setColor(UiColors.WARNING);
+                g.drawString(clip(STUCK_TEXT, g.getFontMetrics(), getWidth() - x - 12), x, 35);
+            } else {
+                dim(g, (body != null ? body.name : s.bodyId) + " · pop " + s.population + "/" + s.populationCap, x, 35);
+            }
 
             int half = (getWidth() - x - 12 - 6) / 2;
             gauge(g, s, Resource.FOOD, FOOD_BAR, x, 49, half);
@@ -588,7 +599,9 @@ public class ColonyListPanel extends JPanel {
         @Override
         public String getToolTipText(MouseEvent e) {
             Site s = engine.world().findSite(sel.id());
-            return s == null ? null : gaugeTip(s, Resource.FOOD) + " · " + gaugeTip(s, Resource.WATER);
+            if (s == null) return null;
+            String stuck = DeadEnd.isDeclared(s) ? DeadEnd.message(engine.world(), s) + " · " : "";
+            return stuck + gaugeTip(s, Resource.FOOD) + " · " + gaugeTip(s, Resource.WATER);
         }
 
         /** The resource's glyph, then its fill bar, then days left when it is falling (Plan 12 §4.1). */

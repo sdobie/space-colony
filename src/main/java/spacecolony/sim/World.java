@@ -27,6 +27,12 @@ public class World {
      * world) or by {@code SetRandomEventsCommand}; forced events ignore it.
      */
     public boolean randomEventsEnabled = true;
+    /** {@link #aidArrivesTick} when no emergency supplies are on their way. */
+    public static final long NO_AID = -1;
+    /** Tick Earth's emergency supplies land at Earth Hub, or {@link #NO_AID} (Plan 14). */
+    public long aidArrivesTick = NO_AID;
+    /** Whether Earth has sent its one emergency shipment. */
+    public boolean aidUsed;
     /** Ids of bodies whose resources the player has seen (Plan 9). Sorted for stable saves. */
     public final SortedSet<String> surveyedBodies = new TreeSet<>();
 

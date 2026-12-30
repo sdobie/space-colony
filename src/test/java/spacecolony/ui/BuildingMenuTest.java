@@ -134,4 +134,20 @@ class BuildingMenuTest {
         String note = BuildingMenu.lostNote(hub, java.util.Map.of(Resource.METAL, 7.0));
         assertTrue(note.contains("2 METAL would be lost: storage full."), note);
     }
+
+    @Test
+    void demolishingTheLastFarmWarnsFirst() throws Exception {
+        Edt.run(() -> {
+            String[] asked = new String[1];
+            BuildingMenu.confirm = (parent, msg) -> { asked[0] = msg; return false; };
+            hub.buildings.removeIf(b -> b.type == BuildingType.FARM);
+            Building only = hub.addBuilding(new Building(BuildingType.FARM, 1));
+            item(BuildingMenu.create(engine, hub, only), BuildingMenu.DEMOLISH).doClick();
+            assertTrue(asked[0].endsWith("\n\nThis is your only working farm."), asked[0]);
+            hub.addBuilding(new Building(BuildingType.FARM, 1));
+            item(BuildingMenu.create(engine, hub, only), BuildingMenu.DEMOLISH).doClick();
+            assertFalse(asked[0].contains("only"), asked[0]);
+            assertEquals(0, engine.commandQueueDepth());
+        });
+    }
 }

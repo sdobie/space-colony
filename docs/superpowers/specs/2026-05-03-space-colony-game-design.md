@@ -81,7 +81,7 @@ A site holds a list of **Buildings**. Each building has a type and a level. Buil
 
 Buildings are abstract: no on-surface placement, no adjacency rules. A site is one entity with a list of building entries.
 
-Per-level rates, power draw and player-facing descriptions live in `sim.BuildingCatalog` (Plan 7); `sim.economy.SiteEconomy` computes a colony's day from them. Costs, build times, slots, upgrades, repair and demolition (Plan 8): see `sim.Construction` and `BuildingCatalog`. A FACTORY makes COMPONENTS from METAL + SILICATE.
+Per-level rates, power draw and player-facing descriptions live in `sim.BuildingCatalog` (Plan 7); `sim.economy.SiteEconomy` computes a colony's day from them. Costs, build times, slots, upgrades, repair and demolition (Plan 8): see `sim.Construction` and `BuildingCatalog`. A FACTORY makes COMPONENTS from METAL + SILICATE. Demolishing the last working mine, farm, factory, power plant or metal or water maker warns first (Plan 14).
 
 ### 3.6 Resources (~10)
 
@@ -145,6 +145,8 @@ Random events strike colonies (Plan 11). Meteor strikes, equipment failures and 
 Damaged buildings (power plants included) need Plan 8's repair. Each event's message lists what it cost.
 
 Effects are concrete state mutations and are emitted to the event log.
+
+**Stuck colonies** (Plan 14, `2026-12-28-plan-14-dead-end-colonies-design.md`): a colony that for 5 days can't afford any building or needed repair, builds nothing and makes no METAL or COMPONENTS raises COLONY_STUCK. The first time it is Earth Hub, Earth sends one emergency shipment (100 METAL, 50 COMPONENTS, 400 FOOD, 400 WATER, 100 BIOMASS) that lands 5 days later (AID_ARRIVED). See `sim.DeadEnd`.
 
 ## 4. Architecture
 
@@ -247,8 +249,9 @@ No `Math.random()` anywhere in `sim` or `world`. All randomness goes through a `
    - Update population: grows under high morale + housing; declines under shortages.
 5. **Loading / unloading ships.** LOADING ships transfer site → ship cargo (rate-limited). When manifest filled, run the transit math (§3.7), deduct fuel, transition IN_TRANSIT, and store the resulting `arrivalTick` and `cargoSnapshot` on the ship. UNLOADING ships transfer ship → site cargo; when empty, transition IDLE.
 6. **Random events.** Roll once per body per tick against a base rate. If triggered, weighted random event type by body context. Apply effect; append to `recentEvents`.
-7. **Research progress.** Active research accumulates points = `Σ research_lab_output · techMultiplier`. When points ≥ tech cost, mark complete; effects apply immediately.
-8. **Goal check.** Iterate goals, evaluate predicates, mark newly-achieved goals and emit events. Goals never end the game.
+7. **Stuck colonies and emergency aid** (Plan 14, §3.10).
+8. **Research progress.** Active research accumulates points = `Σ research_lab_output · techMultiplier`. When points ≥ tech cost, mark complete; effects apply immediately.
+9. **Goal check.** Iterate goals, evaluate predicates, mark newly-achieved goals and emit events. Goals never end the game.
 
 ## 7. UI components & data flow
 

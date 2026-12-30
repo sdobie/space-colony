@@ -117,6 +117,8 @@ public class ContinuousPlayTester {
         long before = w.tick;
         String json0 = SaveFile.toJson(w);
         Set<String> goalsBefore = new HashSet<>(w.goals.achieved);
+        boolean aidUsedBefore = w.aidUsed;
+        long aidDueBefore = w.aidArrivesTick;
         Plan plan = choose(w);
         int eventsBefore = w.recentEvents.size();
         List<Event> evBefore = new ArrayList<>(w.recentEvents);
@@ -131,7 +133,12 @@ public class ContinuousPlayTester {
             if (e.kind() == EventKind.GOAL_ACHIEVED)
                 log("GOAL seed=" + seed + " style=" + style + " tick=" + w.tick + " " + e.message()
                     + " (" + w.goals.achieved.size() + "/" + GoalCatalog.all().size() + ")");
+        for (Event e : fresh)
+            if (e.kind() == EventKind.COLONY_STUCK || e.kind() == EventKind.AID_ARRIVED)
+                log((e.kind() == EventKind.AID_ARRIVED ? "AID" : "STUCK") + " seed=" + seed + " style=" + style
+                    + " tick=" + w.tick + " " + e.message());
         checkGoals(w, goalsBefore, fresh);
+        checkAid(w, aidUsedBefore, aidDueBefore, fresh);
 
         if (w.tick != before + 1) violation("tick advanced " + before + "->" + w.tick);
         if (plan != null) {
@@ -721,6 +728,16 @@ public class ContinuousPlayTester {
                 if (n != 1) violation("goal " + g.id() + " achieved at t" + w.tick + " with " + n + " GOAL_ACHIEVED events");
             }
         }
+    }
+
+    /** Plan 14: aid is ordered once per game and lands exactly on the day it is due, with one event. */
+    static void checkAid(World w, boolean usedBefore, long dueBefore, List<Event> fresh) {
+        long landed = fresh.stream().filter(e -> e.kind() == EventKind.AID_ARRIVED).count();
+        boolean due = dueBefore != World.NO_AID && dueBefore <= w.tick;
+        if (landed != (due ? 1 : 0)) violation("aid due at t" + dueBefore + " landed " + landed + " times at t" + w.tick);
+        if (usedBefore && !w.aidUsed) violation("aid became available again at t" + w.tick);
+        if (usedBefore && w.aidArrivesTick != World.NO_AID && w.aidArrivesTick != dueBefore)
+            violation("a second emergency shipment was ordered at t" + w.tick);
     }
 
     static Style pickStyle(long seed) {

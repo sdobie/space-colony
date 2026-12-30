@@ -1,7 +1,11 @@
 package spacecolony.sim;
 
+import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.EnumSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * The rules for building, upgrading, repairing, cancelling and demolishing (Plan 8 §3).
@@ -93,6 +97,54 @@ public final class Construction {
         if (why != null) return why;
         Ship onYard = b.type == BuildingType.SHIPYARD ? ShipYards.building(w, s, b) : null;
         return onYard != null ? "Shipyard is building " + onYard.name + ": finish or cancel it first" : null;
+    }
+
+    /**
+     * What {@code s} would lose for good by demolishing {@code b} (Plan 14 §4), one sentence per
+     * line: nothing for a damaged building or while another intact one does the same job. When
+     * there is something to lose and the colony couldn't pay for a replacement, the last line says so.
+     */
+    public static List<String> demolishWarnings(Site s, Building b) {
+        List<String> out = new ArrayList<>();
+        if (!b.isIntact()) return out;
+        boolean last = lastOf(s, b, EnumSet.of(b.type));
+        switch (b.type) {
+            case MINE -> { if (last) out.add("This is your only working mine. All this colony's ore and ice come from it."); }
+            case REFINERY, FURNACE -> {
+                if (lastOf(s, b, EnumSet.of(BuildingType.REFINERY, BuildingType.FURNACE)))
+                    out.add("This is your only source of METAL.");
+                if (last && b.type == BuildingType.REFINERY) out.add("This is your only source of WATER.");
+            }
+            case FACTORY -> { if (last) out.add("This is your only source of COMPONENTS."); }
+            case FARM -> { if (last) out.add("This is your only working farm."); }
+            case POWER_PLANT -> {
+                if (last) out.add("This is your only working power plant. Mines, farms and refineries stop without it.");
+            }
+            default -> { }
+        }
+        String poor = out.isEmpty() ? null : cantReplace(s, b);
+        if (poor != null) out.add(poor);
+        return out;
+    }
+
+    private static boolean lastOf(Site s, Building b, Set<BuildingType> types) {
+        for (Building o : s.buildings) if (o != b && types.contains(o.type) && o.isIntact()) return false;
+        return true;
+    }
+
+    /** "You couldn't afford to build another: it needs 20 METAL, and you'd have 12.", refund included; else null. */
+    private static String cantReplace(Site s, Building b) {
+        Map<Resource, Double> after = new EnumMap<>(s.stockpile);
+        for (var e : demolishRefund(b).entrySet()) {
+            double cap = s.stockpileCap.getOrDefault(e.getKey(), 1000.0);
+            after.merge(e.getKey(), e.getValue(), (have, refund) -> Math.max(have, Math.min(cap, have + refund)));
+        }
+        BuildCost cost = buildCost(b.type);
+        List<String> parts = new ArrayList<>();
+        for (Resource r : cost.shortfall(after).keySet())
+            parts.add(String.format("it needs %s %s, and you'd have %s", whole(cost.resources().get(r)), r,
+                have(after.getOrDefault(r, 0.0))));
+        return parts.isEmpty() ? null : "You couldn't afford to build another: " + String.join("; ", parts) + ".";
     }
 
     /**

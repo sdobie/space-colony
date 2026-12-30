@@ -21,5 +21,9 @@ public enum EventKind {
     /** A ship on a supply route stopped itself, e.g. short of fuel (Plan 12 §5.4). */
     ROUTE_HALTED,
     /** A route ship found its destination's storage full and kept the rest aboard (Plan 12 §5.2). */
-    STORAGE_FULL
+    STORAGE_FULL,
+    /** A colony can't build, repair or make materials (Plan 14 §5). */
+    COLONY_STUCK,
+    /** Earth's one emergency shipment reached Earth Hub (Plan 14 §3). */
+    AID_ARRIVED
 }

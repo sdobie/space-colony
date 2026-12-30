@@ -13,6 +13,7 @@ class SupplyTest {
         for (Resource r : Resource.values()) s.stockpile.put(r, 0.0);
         s.buildings.removeIf(b -> b.type == BuildingType.FARM);
         s.morale = 1.0;
+        w.aidUsed = true; // Earth's one emergency shipment (Plan 14) would feed it
         int popBefore = s.population;
         Simulator sim = new Simulator();
         for (int i = 0; i < 200; i++) sim.advance(w);

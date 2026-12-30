@@ -7,12 +7,13 @@ import spacecolony.sim.phases.CommandPhase;
 import spacecolony.sim.phases.EventPhase;
 import spacecolony.sim.phases.GoalPhase;
 import spacecolony.sim.phases.ProductionPhase;
+import spacecolony.sim.phases.RescuePhase;
 import spacecolony.sim.phases.ResearchPhase;
 import spacecolony.sim.phases.TransitPhase;
 
 /**
  * Tick-by-tick simulation orchestrator. Each {@link #advance(World)} call runs the
- * 8 phases in order. Player intent enters via {@link #enqueue(Command)}; UI never
+ * 9 phases in order. Player intent enters via {@link #enqueue(Command)}; UI never
  * mutates World directly.
  *
  * Per-tick phases ({@link SimPhase}):
@@ -22,8 +23,9 @@ import spacecolony.sim.phases.TransitPhase;
  *   4. Per-site production & consumption    (ProductionPhase)
  *   5. Loading/unloading ships (departures) (TransitPhase.loadingAndUnloading)
  *   6. Random events                        (EventPhase)
- *   7. Research progress                    (ResearchPhase)
- *   8. Goal check                           (GoalPhase)
+ *   7. Stuck colonies and emergency aid     (RescuePhase)
+ *   8. Research progress                    (ResearchPhase)
+ *   9. Goal check                           (GoalPhase)
  *
  * Single-threaded. {@code enqueue} is not thread-safe — call from the same thread
  * that calls {@link #advance}.
@@ -51,6 +53,7 @@ public class Simulator {
             ProductionPhase.run(w);
             TransitPhase.loadingAndUnloading(w);
             EventPhase.run(w);
+            RescuePhase.run(w);
             ResearchPhase.run(w);
             GoalPhase.run(w);
             return;
@@ -62,6 +65,7 @@ public class Simulator {
         timed(next, SimPhase.PRODUCTION, () -> ProductionPhase.run(w));
         timed(next, SimPhase.DEPARTURES, () -> TransitPhase.loadingAndUnloading(w));
         timed(next, SimPhase.EVENTS,     () -> EventPhase.run(w));
+        timed(next, SimPhase.RESCUE,     () -> RescuePhase.run(w));
         timed(next, SimPhase.RESEARCH,   () -> ResearchPhase.run(w));
         timed(next, SimPhase.GOALS,      () -> GoalPhase.run(w));
     }
