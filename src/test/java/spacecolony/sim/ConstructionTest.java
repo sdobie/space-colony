@@ -17,13 +17,6 @@ class ConstructionTest {
         return Map.of(Resource.METAL, metal, Resource.COMPONENTS, comps);
     }
 
-    @Test void slotsCountBuildingsUnderConstruction() {
-        Site s = site(0, 0);
-        s.addBuilding(new Building(FARM, 1));
-        s.addBuilding(new Building(MINE, 0)).daysLeft = 3;
-        assertEquals(2, Construction.slotsUsed(s));
-    }
-
     @Test void upgradeCostsGrowWithLevel() {
         assertEquals(mc(15, 5), Construction.upgradeCost(FARM, 2).resources());
         assertEquals(mc(23, 8), Construction.upgradeCost(FARM, 3).resources());
@@ -62,9 +55,9 @@ class ConstructionTest {
     }
 
     @Test void whyNotBuild() {
-        Site full = site(1000, 1000);
-        for (int i = 0; i < Construction.SLOTS; i++) full.addBuilding(new Building(FARM, 1));
-        assertEquals("No free building slot (10 of 10)", Construction.whyNotBuild(full, MINE));
+        Site many = site(1000, 1000);
+        for (int i = 0; i < 30; i++) many.addBuilding(new Building(FARM, 1));
+        assertNull(Construction.whyNotBuild(many, MINE), "only land limits a colony");
         assertEquals("Need 12 more METAL (have 8 of 20)", Construction.whyNotBuild(site(8, 50), MINE));
         assertEquals("Need 12 more METAL (have 8 of 20) and 3 more COMPONENTS",
             Construction.whyNotBuild(site(8, 2), MINE));

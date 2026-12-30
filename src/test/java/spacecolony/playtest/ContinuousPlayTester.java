@@ -39,6 +39,9 @@ import spacecolony.world.WorldGenerator;
 public class ContinuousPlayTester {
 
     /** How the script plays a seed. */
+    /** Land no longer runs out as fast as the tester would like to build: it stops here by choice. */
+    static final int SLOTS = 16;
+
     enum Style {
         /** Keep every colony fed, powered and growing; one colonizer at a time. */
         BALANCED,
@@ -188,12 +191,12 @@ public class ContinuousPlayTester {
         }
         if (style == Style.SCIENTIST && count(hub, BuildingType.RESEARCH_LAB) < 3
                 && underway(hub, BuildingType.RESEARCH_LAB) == 0) {
-            Plan p = build(hub, BuildingType.RESEARCH_LAB, "scientist wants labs");
+            Plan p = build(w, hub, BuildingType.RESEARCH_LAB, "scientist wants labs");
             if (p != null) return p;
         }
         // 1. Hub refinery first: METAL only comes from refining.
         if (count(hub, BuildingType.REFINERY) == 0) {
-            Plan p = build(hub, BuildingType.REFINERY, "METAL needs a refinery");
+            Plan p = build(w, hub, BuildingType.REFINERY, "METAL needs a refinery");
             if (p != null) return p;
         }
         if (style == Style.EXPANDER) {
@@ -236,9 +239,9 @@ public class ContinuousPlayTester {
         double waterNet = day == null ? 0 : day.net(Resource.WATER);
         double metalNet = day == null ? 0 : day.net(Resource.METAL);
         boolean powerShort = day != null && day.powerUsed > day.powerMade + EPS;
-        int free = Construction.SLOTS - s.buildings.size();
+        int free = SLOTS - s.buildings.size();
         if (powerShort && underway(s, BuildingType.POWER_PLANT) == 0 && count(s, BuildingType.POWER_PLANT) < (style == Style.INDUSTRIALIST ? 4 : 2)) {
-            Plan p = build(s, BuildingType.POWER_PLANT, "power short");
+            Plan p = build(w, s, BuildingType.POWER_PLANT, "power short");
             if (p != null) return p;
         }
         if (isHub && w.tick > 60 && (style == Style.BALANCED || style == Style.EXPANDER || style == Style.INDUSTRIALIST)) {
@@ -246,18 +249,18 @@ public class ContinuousPlayTester {
             if (p != null) return p;
         }
         if (count(s, BuildingType.MINE) == 0) {
-            Plan p = build(s, BuildingType.MINE, "no mine");
+            Plan p = build(w, s, BuildingType.MINE, "no mine");
             if (p != null) return p;
         }
         // Ships cost COMPONENTS since Plan 10, and only a factory makes more: get one before the
         // hub runs out of the 5 it costs, once METAL can spare its 30 (it eats METAL too).
         if (isHub && count(s, BuildingType.FACTORY) == 0 && style != Style.NEGLECTFUL
                 && stock(s, Resource.COMPONENTS) < 30 && metal >= 45) {
-            Plan p = build(s, BuildingType.FACTORY, "COMPONENTS only come from a factory");
+            Plan p = build(w, s, BuildingType.FACTORY, "COMPONENTS only come from a factory");
             if (p != null) return p;
         }
         if (count(s, BuildingType.REFINERY) == 0 && (waterNet < 0 || isHub)) {
-            Plan p = build(s, BuildingType.REFINERY, "no refinery");
+            Plan p = build(w, s, BuildingType.REFINERY, "no refinery");
             if (p != null) return p;
         }
         // Can't afford a refinery, or the only ones are broken and can't be repaired: a furnace
@@ -268,45 +271,45 @@ public class ContinuousPlayTester {
                 .filter(b -> b.type == BuildingType.REFINERY)
                 .allMatch(b -> b.level > 0 && !b.enabled && Construction.whyNotRepair(s, b) != null);
         if ((noRefinery || refineriesStuck) && count(s, BuildingType.FURNACE) == 0) {
-            Plan p = build(s, BuildingType.FURNACE, noRefinery ? "no METAL for a refinery" : "refinery broken, no METAL to repair it");
+            Plan p = build(w, s, BuildingType.FURNACE, noRefinery ? "no METAL for a refinery" : "refinery broken, no METAL to repair it");
             if (p != null) return p;
         }
         boolean neglect = style == Style.NEGLECTFUL;
         if (!neglect && foodNet < 0 && food < 200 && underway(s, BuildingType.FARM) == 0
                 && count(s, BuildingType.FARM) < (style == Style.INDUSTRIALIST ? 4 : 3)) {
-            Plan p = build(s, BuildingType.FARM, "FOOD falling");
+            Plan p = build(w, s, BuildingType.FARM, "FOOD falling");
             if (p != null) return p;
         }
         if (waterNet < 0 && water < 200 && stock(s, Resource.ICE) < 50 && underway(s, BuildingType.MINE) == 0 && count(s, BuildingType.MINE) < 3) {
-            Plan p = build(s, BuildingType.MINE, "WATER falling, little ICE");
+            Plan p = build(w, s, BuildingType.MINE, "WATER falling, little ICE");
             if (p != null) return p;
         }
         if (isHub && free > 2) {
             for (BuildingType t : List.of(BuildingType.RESEARCH_LAB, BuildingType.SHIPYARD, BuildingType.FACTORY)) {
                 if (count(s, t) == 0 && metal > 60) {
-                    Plan p = build(s, t, "hub needs a " + t);
+                    Plan p = build(w, s, t, "hub needs a " + t);
                     if (p != null) return p;
                 }
             }
         }
         if (!neglect && free > 1 && s.population >= s.populationCap * 0.9 && underway(s, BuildingType.HABITAT) == 0 && food > 100 && water > 100) {
-            Plan p = build(s, BuildingType.HABITAT, "near pop cap");
+            Plan p = build(w, s, BuildingType.HABITAT, "near pop cap");
             if (p != null) return p;
         }
         if (metalNet <= 0 && metal < 50 && count(s, BuildingType.MINE) < 2 && underway(s, BuildingType.MINE) == 0) {
-            Plan p = build(s, BuildingType.MINE, "METAL low");
+            Plan p = build(w, s, BuildingType.MINE, "METAL low");
             if (p != null) return p;
         }
         // Plan 12: an electrolysis plant splits spare ICE into HYDROGEN when hydrogen runs low.
         if (!neglect && style != Style.CHAOTIC && stock(s, Resource.HYDROGEN) < 60 && stock(s, Resource.ICE) > 150
                 && count(s, BuildingType.ELECTROLYZER) == 0 && underway(s, BuildingType.ELECTROLYZER) == 0) {
-            Plan p = build(s, BuildingType.ELECTROLYZER, "HYDROGEN low, ICE spare");
+            Plan p = build(w, s, BuildingType.ELECTROLYZER, "HYDROGEN low, ICE spare");
             if (p != null) return p;
         }
         // Plan 10: the industrialist and expander styles brew synfuel once they have two farms.
         if ((style == Style.INDUSTRIALIST || style == Style.EXPANDER) && count(s, BuildingType.FARM) >= 2
                 && count(s, BuildingType.FUEL_PLANT) == 0 && underway(s, BuildingType.FUEL_PLANT) == 0) {
-            Plan p = build(s, BuildingType.FUEL_PLANT, "make synfuel");
+            Plan p = build(w, s, BuildingType.FUEL_PLANT, "make synfuel");
             if (p != null) return p;
         }
         return null;
@@ -326,7 +329,7 @@ public class ContinuousPlayTester {
                 return costed(new UpgradeBuildingCommand(s.id, b.id), "upgrade the fuel plant to L" + (b.level + 1), s,
                     Construction.upgradeCost(b.type, b.level + 1).resources(), -1);
         if (count(s, BuildingType.FUEL_PLANT) > 0 || underway(s, BuildingType.FUEL_PLANT) > 0) return null;
-        if (free > 0) return build(s, BuildingType.FUEL_PLANT, "fuel low");
+        if (free > 0) return build(w, s, BuildingType.FUEL_PLANT, "fuel low");
         if (fuel >= 200 || stock(s, Resource.BIOMASS) <= 150 || stock(s, Resource.METAL) <= 25
                 || count(s, BuildingType.MINE) < 3) return null;
         Building small = s.buildings.stream().filter(b -> b.type == BuildingType.MINE && !b.isUnderConstruction())
@@ -542,7 +545,7 @@ public class ContinuousPlayTester {
         int pick = rng.nextInt(3);
         if (pick == 0) {
             BuildingType t = BuildingType.values()[rng.nextInt(BuildingType.values().length)];
-            Plan p = build(s, t, "chaos");
+            Plan p = build(w, s, t, "chaos");
             if (p != null) return p;
         }
         if (pick == 1 && !s.buildings.isEmpty()) {
@@ -641,7 +644,7 @@ public class ContinuousPlayTester {
                 }
                 // Get the colonizer built in the first place: a shipyard at the hub.
                 if (count(hub, BuildingType.SHIPYARD) == 0) {
-                    Plan p = build(hub, BuildingType.SHIPYARD, why + " needs a colonizer");
+                    Plan p = build(w, hub, BuildingType.SHIPYARD, why + " needs a colonizer");
                     if (p != null) return p;
                 }
             }
@@ -650,7 +653,7 @@ public class ContinuousPlayTester {
                     if (!s.bodyId.equals("mars") || s.population <= 0) continue;
                     if (s.productionRateCache.getOrDefault(Resource.FOOD, 0.0) > 0.0) continue;
                     if (underway(s, BuildingType.FARM) > 0 || count(s, BuildingType.FARM) >= 4) continue;
-                    Plan p = build(s, BuildingType.FARM, why);
+                    Plan p = build(w, s, BuildingType.FARM, why);
                     if (p != null) return p;
                 }
             }
@@ -659,15 +662,15 @@ public class ContinuousPlayTester {
                 // Room to grow, then the food to grow on, wherever the colony is nearly full.
                 for (Site s : sites) {
                     if (s.population <= 0) continue;
-                    int free = Construction.SLOTS - s.buildings.size();
+                    int free = SLOTS - s.buildings.size();
                     if (free > 1 && s.population >= s.populationCap * 0.8 && underway(s, BuildingType.HABITAT) == 0
                             && stock(s, Resource.FOOD) > 60 && stock(s, Resource.WATER) > 60) {
-                        Plan p = build(s, BuildingType.HABITAT, why);
+                        Plan p = build(w, s, BuildingType.HABITAT, why);
                         if (p != null) return p;
                     }
                     double foodNet = s.lastDay == null ? 0 : s.lastDay.net(Resource.FOOD);
                     if (free > 1 && foodNet <= 0 && underway(s, BuildingType.FARM) == 0 && count(s, BuildingType.FARM) < 5) {
-                        Plan p = build(s, BuildingType.FARM, why + " needs FOOD");
+                        Plan p = build(w, s, BuildingType.FARM, why + " needs FOOD");
                         if (p != null) return p;
                     }
                     // Out of slots: grow the buildings already there, housing first, then the farms.
@@ -755,9 +758,12 @@ public class ContinuousPlayTester {
             "build " + c + " " + id + " at " + hub.id, hub, c.cost().resources(), -1);
     }
 
-    static Plan build(Site s, BuildingType t, String why) {
+    static Plan build(World w, Site s, BuildingType t, String why) {
         if (Construction.whyNotBuild(s, t) != null) return null;
-        return costed(new BuildBuildingCommand(s.id, t), "build " + t + " at " + s.id + " (" + why + ")",
+        var spot = Placement.bestSpot(w, s, t);
+        if (spot == null) return null;
+        return costed(new BuildBuildingCommand(s.id, t, spot.x(), spot.z(), spot.turn()),
+            "build " + t + " at " + s.id + " " + spot.x() + "," + spot.z() + " (" + why + ")",
             s, Construction.buildCost(t).resources(), -1);
     }
 
@@ -770,6 +776,16 @@ public class ContinuousPlayTester {
     }
 
     // ---------------------------------------------------------------- checks
+
+    /** Every building stands on legal land, clear of the others (Plan 15). */
+    static void checkLand(String at, World w, Site s) {
+        for (Building b : s.buildings) {
+            if (!b.isPlaced()) { violation(at + " building #" + b.id + " " + b.type + " has no place"); continue; }
+            var others = s.buildings.stream().filter(o -> o != b).toList();
+            String why = Placement.whyNot(Placement.land(w, s), others, b.type, b.x, b.z, b.turn);
+            if (why != null) violation(at + " building #" + b.id + " " + b.type + " at " + b.x + "," + b.z + ": " + why);
+        }
+    }
 
     static final Map<String, Integer> lastPop = new HashMap<>();
 
@@ -795,7 +811,7 @@ public class ContinuousPlayTester {
                     if (v > cap + 1e-3) violation(at + " " + e.getKey() + " " + v + " over cap " + cap);
                 }
                 checkPlantingReserve(at, s);
-                if (s.buildings.size() > Construction.SLOTS) violation(at + " " + s.buildings.size() + " buildings > " + Construction.SLOTS + " slots");
+                checkLand(at, w, s);
                 Set<Integer> ids = new HashSet<>();
                 for (Building bl : s.buildings) {
                     if (!ids.add(bl.id)) violation(at + " duplicate building id " + bl.id);

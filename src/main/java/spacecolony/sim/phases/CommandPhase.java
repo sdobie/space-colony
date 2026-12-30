@@ -18,6 +18,8 @@ import spacecolony.sim.Ship;
 import spacecolony.sim.ShipClass;
 import spacecolony.sim.ShipState;
 import spacecolony.sim.ShipYards;
+import spacecolony.sim.BuildingCatalog;
+import spacecolony.sim.Placement;
 import spacecolony.sim.Site;
 import spacecolony.sim.Tech;
 import spacecolony.sim.TechAvailability;
@@ -83,9 +85,20 @@ public final class CommandPhase {
         if (s == null) throw new CommandRejectedException("No such site: " + bb.siteId());
         String why = Construction.whyNotBuild(s, bb.type());
         if (why != null) throw new CommandRejectedException(why);
+        Placement.Spot spot;
+        if (bb.hasSpot()) {
+            why = Placement.whyNot(w, s, bb.type(), bb.x(), bb.z(), bb.turn());
+            if (why != null) throw new CommandRejectedException(why);
+            spot = new Placement.Spot(bb.x(), bb.z(), bb.turn() & 3);
+        } else {
+            spot = Placement.bestSpot(w, s, bb.type());
+            if (spot == null) throw new CommandRejectedException("No room left at " + s.name + " for a "
+                + BuildingCatalog.displayName(bb.type()).toLowerCase(java.util.Locale.ROOT));
+        }
         BuildCost cost = Construction.buildCost(bb.type());
         pay(s, cost);
         Building b = new Building(bb.type(), 0);
+        b.put(spot);
         b.daysLeft = cost.days();
         s.addBuilding(b);
     }
@@ -232,7 +245,7 @@ public final class CommandPhase {
         if (w.findSite(bsc.siteId()) != null)
             throw new CommandRejectedException("Site id taken: " + bsc.siteId());
         Site s = new Site(bsc.siteId(), bsc.name(), bsc.bodyId(), bsc.lat(), bsc.lon(), 100);
-        s.addBuilding(new Building(BuildingType.HABITAT, 1));
+        Placement.place(w, s, BuildingType.HABITAT);
         body.sites.add(s);
         w.survey(body.id, bsc.name());
         // The colonizer's cargo becomes the new colony's starting stock.

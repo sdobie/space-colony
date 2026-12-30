@@ -53,8 +53,8 @@ class DeadEndTest {
         assertEquals(2, stuckEvents().size());
     }
 
-    @Test void affordableFurnaceMeansNotStuck_evenWithNoFreeSlot() {
-        for (int i = 0; i < Construction.SLOTS; i++) add(BuildingType.HABITAT);
+    @Test void affordableFurnaceMeansNotStuck_evenInAFullColony() {
+        for (int i = 0; i < 10; i++) add(BuildingType.HABITAT);
         s.stockpile.put(Resource.COMPONENTS, 5.0);
         days(1);
         assertFalse(DeadEnd.isStuck(s));

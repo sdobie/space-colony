@@ -7,7 +7,7 @@ import java.util.Map;
 import spacecolony.sim.economy.DayReport;
 
 /**
- * One colony at a fixed (lat, lon) on a body. Aggregate stats only — no per-building grid.
+ * One colony at a fixed (lat, lon) on a body. Its buildings stand on the land {@link Placement#land} gives it.
  */
 public class Site {
     public final String id;

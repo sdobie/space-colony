@@ -193,7 +193,7 @@ public class DetailPanel extends JPanel {
         ledger.update(s, day);
         content.add(ledger);
         content.add(Box.createVerticalStrut(6));
-        addLabel("Buildings  " + Construction.slotsUsed(s) + " of " + Construction.SLOTS + " slots",
+        addLabel("Buildings  " + s.buildings.size(),
             UiColors.FOREGROUND_DIM);
         for (int i = 0; i < s.buildings.size(); i++) {
             Building b = s.buildings.get(i);

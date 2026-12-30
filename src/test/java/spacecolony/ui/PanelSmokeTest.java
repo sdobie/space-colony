@@ -191,7 +191,7 @@ class PanelSmokeTest {
             p.setSize(330, 900);
             paintToImage(p, 330, 900);
             String text = allText(p);
-            assertTrue(text.contains("Buildings  6 of 10 slots"), text);
+            assertTrue(text.contains("Buildings  6"), text);
             assertTrue(text.contains("Farm   building, 3 days left"), text);
             assertTrue(text.contains("Mine L1 → L2"), text);
             assertTrue(text.contains("(upgrading, 2 d)"), text);
