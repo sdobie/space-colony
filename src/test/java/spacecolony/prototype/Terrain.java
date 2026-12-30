@@ -46,7 +46,7 @@ final class Terrain {
                 double r = Mesh.hash(gx, 3, gz), patch = noise.fractal(gx * .035, gz * .035, 3, 3, .5, 2);
                 int c;
                 if (water[x][z]) c = 0xB9A070;
-                else if (path[x][z]) c = r > .82 ? 0x9C8460 : r > .4 ? 0xAF9670 : 0xA68D68;
+                else if (path[x][z]) c = (gx + (gz / 2 % 2) * 2) % 4 == 0 ? 0xA3A29B : r > .5 ? 0xB9B7AF : 0xB0AEA6; // paving slabs
                 else if (shore) c = Mesh.mix(0xC4AE7C, 0x8CA254, r > .75 ? .5 : 0);
                 else if (h > PLAIN + 9) c = Mesh.mix(0xA8A49A, 0xE9ECEE, h > PLAIN + 13 ? .8 : .15);
                 else { c = Mesh.mix(0x7CA548, 0x628F3C, Math.max(0, Math.min(1, .5 + patch * 1.3))); if (h > PLAIN + 5) c = Mesh.mix(c, 0x97946F, .45); }

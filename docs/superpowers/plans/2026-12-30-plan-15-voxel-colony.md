@@ -38,7 +38,7 @@ Every task starts with its failing tests and ends green with a commit.
 ### Task 0: Branch
 
 - [ ] Restart the thread branch from the latest `main` after this design has merged.
-- [ ] Read the frame time from Steve's Mac if he has run the prototype. If moving the camera takes over 40 ms, make *Fast* the default detail and say so in the PR.
+- [x] Frame time on Steve's Mac: 5 to 10 ms, so *Sharp* is the default detail.
 
 ### Task 1: Renderer
 
@@ -67,7 +67,7 @@ Every task starts with its failing tests and ends green with a commit.
 ### Task 5: Models
 
 - [ ] Tests: every `BuildingType` has a model that fills its footprint and no more; levels 1 to 5 differ.
-- [ ] `BuildingModels`: the prototype's seven existing types and its storage yard (as the depot), plus new furnace, fuel plant, electrolysis plant and shipyard models. Scaffolding, crane, damaged look.
+- [ ] `BuildingModels`: the prototype's seven existing types and its storage yard (as the depot), plus new furnace, fuel plant, electrolysis plant and shipyard models. Scaffolding, crane, damaged look. All follow the modern style in design §3.1.
 - [ ] Commit `feat(ui): voxel models for every building`.
 
 ### Task 6: The colony view

@@ -185,11 +185,9 @@ final class Scene {
             float by = baseY(p);
             if (p.progress(t) < 1) { crane(m, p, by, t); continue; }
             switch (p.type) {
-                case MINE -> wheel(m, p, 9.5, 26, 9.5, 4, t * 1.6, by, Models.STEEL);
-                case PUMP -> wheel(m, p, 7, 2, 21, 5, -t * .9, by, Models.WOOD);
-                case REFINERY -> { smoke(m, p, 5, 30, 5, t, by, 1); smoke(m, p, 11, 24, 5, t + 1.3, by, .7f); }
-                case FACTORY -> smoke(m, p, 5, 22, 4, t, by, .8f);
-                case HABITAT -> smoke(m, p, 7.5, 23, 6.5, t, by, .5f);
+                case MINE -> wheel(m, p, 9.5, 25.5, 10, 3.6, t * 1.6, by, Models.CHARCOAL);
+                case PUMP -> wheel(m, p, 7, 3, 21, 3, -t * 1.4, by, Models.WHITE);
+                case REFINERY -> { smoke(m, p, 4.5, 31, 5, t, by, .6f); smoke(m, p, 9.5, 26, 5, t + 1.3, by, .45f); }
                 case SPACEPORT -> {
                     double up = Math.max(0, t - launchAt - 1.2);
                     float lift = (float) (up * up * 1.1);
@@ -246,7 +244,7 @@ final class Scene {
         float[] c = at(p, cx, cy, cz, by);
         for (int i = 0; i < 28; i++) wheelBit(m, c, r, i * Math.PI / 14, flat, rgb, s);
         for (int k = 0; k < 6; k++) for (double q = .5; q < r; q += .8) wheelBit(m, c, q, a + k * Math.PI / 3, flat, Mesh.shade(rgb, .8), s);
-        for (int k = 0; k < 6; k++) wheelBit(m, c, r + .7, a + k * Math.PI / 3, flat, Models.DWOOD, s);
+        for (int k = 0; k < 6; k++) wheelBit(m, c, r + .7, a + k * Math.PI / 3, flat, Models.ORANGE, s);
     }
 
     private static void wheelBit(Mesh m, float[] c, double r, double a, boolean flat, int rgb, float s) {

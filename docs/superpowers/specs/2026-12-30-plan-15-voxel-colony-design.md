@@ -39,7 +39,7 @@ The game is Java Swing with no runtime libraries. There were three ways to get h
 
 A works because this kind of world is only flat, axis-aligned coloured squares. The prototype draws 142,000 of them with sun shadows, shaded corners, water and haze.
 
-**Measured** at 1460 × 1200 (the centre panel on a Retina screen) on a 4-core cloud machine: 22 ms a frame with the camera still, 29 ms while it moves, so 34 to 45 frames a second. It hasn't been run on Steve's Mac yet; `./gradlew colonyPrototype` shows the frame time in the corner.
+**Measured** at 1460 × 1200 (the centre panel on a Retina screen) on a 4-core cloud machine: 22 ms a frame with the camera still, 29 ms while it moves, so 34 to 45 frames a second. **On Steve's Mac it takes 5 to 10 ms a frame** (100 to 200 a second), so there is plenty of room for the walkers, effects and day and night of Plan 17.
 
 Rules that keep it fast:
 
@@ -48,6 +48,19 @@ Rules that keep it fast:
 - An Options setting, *Colony detail*, offers Sharp (default) or Fast, which draws a quarter of the pixels.
 
 If it proves too slow on real hardware, B can replace the drawing class alone: models, terrain and placement don't know how they are drawn.
+
+### 3.1 Style: modern architecture
+
+Steve asked for the buildings to feel like modern architecture (2026-12-30). Every model follows these rules:
+
+- **Shape:** flat roofs with thin overhanging edges, stacked and offset boxes, storeys that cantilever over the one below. Round forms for public buildings such as the lab and the control tower. No gables, brick chimneys or timber framing.
+- **Walls:** white render, pale concrete and charcoal panels, with full-height glass between thin dark mullions. Warm timber slats as the accent.
+- **Roofs do something:** planting, terraces, solar panels or north-facing skylights.
+- **Industry** is clean too: slim white stacks, polished vessels, a raked steel headframe. Orange marks machinery and safety edges.
+- **Ground:** pale paving, pools and clipped planting. Forest and cliffs stay natural, so the town stands out.
+- **Upgrades** add storeys, wings and roof gardens in the same language.
+
+![The modern style](images/plan-15-colony.jpg)
 
 ## 4. The land
 
@@ -175,6 +188,6 @@ The prototype in `src/test/java/spacecolony/prototype` is a sketch: Plan 15 move
 
 ## 11. Risks
 
-- **Speed on real hardware.** Measured only on a cloud machine. Trying the prototype on the Mac settles it before Plan 15 starts.
+- **Speed.** Fine on Steve's Mac (§3). Slower machines have the *Fast* setting.
 - **Rebalancing.** Plan 16 changes the opening, water and population at once. The play-tester's current results stop being comparable, so it gets new baselines.
-- **Looks take iterations.** Buildings are small Java functions, so changing one is quick. Expect rounds of feedback on them.
+- **Looks take iterations.** Buildings are small Java functions, so changing one is quick. Expect rounds of feedback on them. The first one gave us §3.1.
