@@ -13,6 +13,7 @@ import java.util.TreeSet;
 import spacecolony.sim.Body;
 import spacecolony.sim.Building;
 import spacecolony.sim.Event;
+import spacecolony.sim.Placement;
 import spacecolony.sim.Resource;
 import spacecolony.sim.Route;
 import spacecolony.sim.BuildingType;
@@ -27,7 +28,7 @@ import spacecolony.sim.World;
 import spacecolony.sim.phases.TransitPhase;
 import spacecolony.world.WorldGenerator;
 
-/** Save/load entry points. Schema version 9. */
+/** Save/load entry points. Schema version 10. */
 public final class SaveFile {
     /**
      * v2 (Plan 6) adds randomEventsEnabled, ship orbitingBodyId and transit destBodyId.
@@ -40,8 +41,9 @@ public final class SaveFile {
      * loadingDays), site supplyWarned and goal tallies.
      * v8 (Plan 13) adds ship fuelWaitDays; a route halted for fuel in a v7 save starts loading again.
      * v9 (Plan 14) adds aidArrivesTick, aidUsed and site stuckDays.
+     * v10 (Plan 15) adds building x, z and turn; older buildings are found a spot.
      */
-    public static final int SCHEMA_VERSION = 9;
+    public static final int SCHEMA_VERSION = 10;
     /** Oldest schema {@link #fromJson} still reads; v1 files load with the v2 defaults. */
     public static final int MIN_READABLE_VERSION = 1;
     private SaveFile() {}
@@ -137,6 +139,9 @@ public final class SaveFile {
             bo.put("id", num(b.id));
             bo.put("daysLeft", num(b.daysLeft));
             bo.put("offlineDays", num(b.offlineDays));
+            bo.put("x", num(b.x));
+            bo.put("z", num(b.z));
+            bo.put("turn", num(b.turn));
             if (b.damagedBy != null) {
                 bo.put("damagedBy", str(b.damagedBy.name()));
                 bo.put("damagedTick", num(b.damagedTick));
@@ -283,6 +288,9 @@ public final class SaveFile {
             }
         }
 
+        // Before v10 buildings had no positions: find each one a spot on the colony's land.
+        if (version < 10) for (Body b : w.bodies) for (Site s : b.sites) Placement.placeAll(w, s);
+
         // Before v4 there were no surveys: every settled body counts as surveyed.
         w.surveyedBodies.clear();
         if (root.values().get("surveyedBodies") instanceof JsonValue.JsonArray sa) {
@@ -359,6 +367,11 @@ public final class SaveFile {
             // Before v3 there were no ids or construction: number the buildings in list order.
             if (bo.values().get("daysLeft") instanceof JsonValue.JsonNumber dl) b.daysLeft = (int) dl.asLong();
             if (bo.values().get("offlineDays") instanceof JsonValue.JsonNumber od) b.offlineDays = (int) od.asLong();
+            if (bo.values().get("x") instanceof JsonValue.JsonNumber bx && bo.values().get("z") instanceof JsonValue.JsonNumber bz) {
+                b.x = (int) bx.asLong();
+                b.z = (int) bz.asLong();
+                if (bo.values().get("turn") instanceof JsonValue.JsonNumber q) b.turn = (int) q.asLong() & 3;
+            }
             String cause = optString(bo, "damagedBy");
             if (cause != null) {
                 b.damagedBy = EventKind.valueOf(cause);
