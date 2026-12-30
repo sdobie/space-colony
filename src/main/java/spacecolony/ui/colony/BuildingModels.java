@@ -1,0 +1,428 @@
+package spacecolony.ui.colony;
+
+import java.util.EnumMap;
+import java.util.Map;
+import spacecolony.sim.BuildingType;
+import spacecolony.sim.Construction;
+import spacecolony.sim.Footprint;
+import spacecolony.voxel.Mesh;
+import spacecolony.voxel.VoxelModel;
+
+/**
+ * Every building as voxels, eight to a tile, doors facing {@code +z} before turning. All follow
+ * the modern style of the Plan 15 design §3.1: flat overhanging roofs, white and charcoal
+ * volumes, full-height glass, timber accents, planted terraces. Each level adds a visible piece.
+ */
+public final class BuildingModels {
+    private BuildingModels() {}
+
+    static final int WHITE = 0xF0EFEA, OFFWHITE = 0xDEDCD4, CONCRETE = 0xBDBCB6, PAVING = 0xCBC8BF, CHARCOAL = 0x3A4048,
+        STEEL = 0x98A4AF, DARK = 0x4A525C, TIMBER = 0xB07A48, DTIMBER = 0x8C5E36, GLASS = 0x7FB9D2, LIT = 0xFFE3A6 | VoxelModel.GLOW,
+        SOIL = 0x6B4A30, LEAF = 0x6FA83C, SEDUM = 0x86A650, WHEAT = 0xD9B44A, ORANGE = 0xE8842C, POOL = 0x5CC4D8,
+        SOLAR = 0x26456F, ORE = 0xB06A3C;
+
+    private static final int VERSIONS = 2 * Construction.MAX_LEVEL;
+    private static final Map<BuildingType, VoxelModel[]> TURNED = new EnumMap<>(BuildingType.class);
+
+    /** The model of a level-{@code level} building after {@code turn} quarter turns; kept once made. */
+    static synchronized VoxelModel get(BuildingType t, int level, int turn, boolean wrecked) {
+        VoxelModel[] kept = TURNED.computeIfAbsent(t, k -> new VoxelModel[4 * VERSIONS]);
+        int l = Math.max(1, Math.min(Construction.MAX_LEVEL, level));
+        int i = (turn & 3) * VERSIONS + (l - 1) * 2 + (wrecked ? 1 : 0);
+        if (kept[i] == null) {
+            VoxelModel v = of(t, l).turned(turn);
+            kept[i] = wrecked ? v.wrecked() : v;
+        }
+        return kept[i];
+    }
+
+    static VoxelModel of(BuildingType t, int level) {
+        return switch (t) {
+            case HABITAT -> habitat(level);
+            case FARM -> farm(level);
+            case MINE -> mine(level);
+            case REFINERY -> refinery(level);
+            case FURNACE -> furnace(level);
+            case FACTORY -> factory(level);
+            case POWER_PLANT -> solar(level);
+            case SHIPYARD -> shipyard(level);
+            case RESEARCH_LAB -> lab(level);
+            case FUEL_PLANT -> fuelPlant(level);
+            case ELECTROLYZER -> electrolyzer(level);
+        };
+    }
+
+    private static VoxelModel plot(BuildingType t, int height, int ground) {
+        Footprint f = Footprint.of(t);
+        int w = f.w() * VoxelModel.PER_TILE, d = f.d() * VoxelModel.PER_TILE;
+        return new VoxelModel(w, height, d).box(0, 0, 0, w, 1, d, ground);
+    }
+
+    /**
+     * A block of curtain-wall glazing: thin dark mullions, glass that brightens towards the top as
+     * if reflecting the sky, and the odd room with its lights on.
+     */
+    private static VoxelModel glaze(VoxelModel v, int x, int y, int z, int w, int h, int d) {
+        for (int i = x; i < x + w; i++) for (int j = y; j < y + h; j++) for (int k = z; k < z + d; k++)
+            v.set(i, j, k, pane(i + k, j - y, h, (i + k) / 4 * 7 + y, (i + k) % 4 == 0));
+        return v;
+    }
+
+    private static int pane(int along, int up, int h, int room, boolean mullion) {
+        if (mullion) return CHARCOAL;
+        if (Mesh.hash(room, 11, 3) > .74) return LIT;
+        double sky = h <= 1 ? .5 : up / (double) (h - 1);
+        if ((along + up) % 9 == 1) sky += .35;
+        return Mesh.mix(0x4F8FAE, 0xB4DDEA, Math.min(1, sky * .75));
+    }
+
+    /** A round glazed storey, with a mullion every few degrees. */
+    private static VoxelModel glazeRound(VoxelModel v, double cx, int y, double cz, double r, int h) {
+        for (int i = 0; i < v.w; i++) for (int k = 0; k < v.d; k++) {
+            double dx = i + .5 - cx, dz = k + .5 - cz;
+            if (dx * dx + dz * dz > r * r) continue;
+            int a = (int) Math.floor((Math.atan2(dz, dx) + Math.PI) * r / 1.0);
+            for (int j = 0; j < h; j++) v.set(i, y + j, k, pane(a, j, h, a / 4 * 5 + y, a % 4 == 0));
+        }
+        return v;
+    }
+
+    /** A planted roof with a white parapet, flush with the top of the box below it. */
+    private static VoxelModel greenRoof(VoxelModel v, int x, int y, int z, int w, int d) {
+        v.box(x, y, z, w, 1, d, WHITE);
+        for (int i = x + 1; i < x + w - 1; i++) for (int k = z + 1; k < z + d - 1; k++) {
+            double r = Mesh.hash(i, y, k);
+            v.set(i, y, k, r > .9 ? 0xC9B34E : r > .5 ? SEDUM : 0x749548);
+            if (r > .84 && r < .9) v.set(i, y + 1, k, LEAF);
+        }
+        return v;
+    }
+
+    private static VoxelModel slats(VoxelModel v, int x, int y, int z, int w, int h, int d) {
+        for (int i = x; i < x + w; i++) for (int k = z; k < z + d; k++) v.box(i, y, k, 1, h, 1, (i + k) % 2 == 0 ? TIMBER : DTIMBER);
+        return v;
+    }
+
+    /** White storeys around a timber core, turned across each other, each roof a terrace for the next. */
+    private static VoxelModel habitat(int level) {
+        VoxelModel v = plot(BuildingType.HABITAT, 20 + 6 * level, PAVING);
+        v.box(1, 0, 18, 7, 1, 5, POOL);
+        // Ground floor: set back, glass to the garden
+        glaze(v, 3, 1, 3, 17, 5, 13);
+        slats(v, 3, 1, 3, 5, 5, 13).box(11, 1, 15, 3, 5, 1, CHARCOAL);
+        v.box(22, 1, 17, 1, 5, 1, CHARCOAL);
+        int y = 6;
+        for (int s = 0; s <= level; s++, y += 6) {
+            if (s % 2 == 0) {
+                // A long white bar cantilevered to the right
+                v.box(2, y, 2, 22, 1, 17, WHITE).box(3, y + 1, 3, 20, 5, 14, WHITE);
+                glaze(v, 5, y + 1, 16, 16, 5, 1); glaze(v, 22, y + 1, 5, 1, 5, 10); glaze(v, 5, y + 2, 3, 14, 3, 1);
+                v.box(2, y + 6, 2, 22, 1, 17, WHITE);
+                if (s < level) { // Its roof is a terrace beside the storey above
+                    for (int i = 17; i < 23; i++) for (int k = 3; k < 8; k++)
+                        if (Mesh.hash(i, y, k) > .25) v.set(i, y + 7, k, Mesh.hash(i, y + 1, k) > .5 ? LEAF : SEDUM);
+                    v.box(23, y + 7, 3, 1, 1, 15, GLASS).box(18, y + 7, 11, 3, 1, 2, TIMBER);
+                }
+            } else {
+                // A darker one turned across it, overhanging the front door
+                v.box(3, y + 1, 1, 13, 5, 20, CHARCOAL);
+                glaze(v, 4, y + 1, 20, 11, 5, 1); glaze(v, 15, y + 1, 4, 1, 5, 14);
+                slats(v, 3, y + 1, 1, 13, 5, 2);
+                v.box(2, y + 6, 1, 15, 1, 21, WHITE);
+            }
+        }
+        if (level % 2 == 1) greenRoof(v, 3, y + 1, 2, 13, 19); else greenRoof(v, 3, y + 1, 3, 20, 15);
+        glaze(v, 5, y + 1, 5, 5, 4, 5); v.box(4, y + 5, 4, 7, 1, 7, WHITE);
+        return v.box(20, 1, 20, 3, 2, 3, LEAF).box(10, 1, 21, 6, 1, 2, SEDUM).box(1, 1, 16, 5, 1, 1, TIMBER);
+    }
+
+    /** Crop beds beside a glasshouse with growing racks lit inside. */
+    private static VoxelModel farm(int level) {
+        VoxelModel v = plot(BuildingType.FARM, 40, SOIL);
+        for (int z = 1; z < 31; z += 3) for (int x = 1; x < 31; x++) {
+            if ((x > 16 && z < 18) || x == 15 || x == 16) continue;
+            boolean wheat = x > 16 || z > 18;
+            int hgt = 2 + (int) (Mesh.hash(x, z, 9) * 2);
+            v.box(x, 1, z, 1, hgt, 2, wheat ? (Mesh.hash(x, 1, z) > .5 ? WHEAT : 0xC99F3A) : (Mesh.hash(x, 2, z) > .4 ? LEAF : 0x578E30));
+        }
+        v.box(15, 0, 0, 2, 1, 32, PAVING).box(0, 0, 31, 32, 1, 1, PAVING).box(31, 0, 0, 1, 1, 32, PAVING);
+        // Irrigation boom across the beds
+        v.box(0, 6, 25, 32, 1, 1, STEEL).box(0, 1, 25, 1, 5, 1, STEEL).box(31, 1, 25, 1, 5, 1, STEEL).box(15, 1, 25, 1, 5, 1, STEEL);
+        glasshouse(v, 18);
+        if (level >= 2) { v.clear(1, 1, 1, 14, 6, 17); glasshouse(v, 2); }
+        if (level >= 3) {
+            // A tower of planted trays, taller with each level
+            int top = 9 * (level - 2);
+            v.clear(19, 1, 20, 11, 5, 11).box(19, 1, 20, 11, 1, 11, PAVING);
+            for (int s = 0; s < level - 2; s++) {
+                int y = 2 + s * 9;
+                glaze(v, 20, y, 21, 9, 8, 9);
+                for (int j = 2; j < 8; j += 3) for (int i = 20; i < 29; i++) for (int k = 21; k < 30; k++)
+                    if ((i == 20 || i == 28 || k == 21 || k == 29) && Mesh.hash(i, y + j, k) > .2) v.set(i, y + j, k, Mesh.hash(i, j, k) > .5 ? LEAF : SEDUM);
+                v.box(19, y + 8, 20, 11, 1, 11, WHITE);
+            }
+            greenRoof(v, 20, top + 2, 21, 9, 9);
+        }
+        return v;
+    }
+
+    /** White portal frames with planted shelves behind the glass. */
+    private static void glasshouse(VoxelModel v, int left) {
+        for (int j = 0; j < 13; j++) {
+            int in = j < 9 ? 0 : (j - 8) * 1 + (j > 10 ? 1 : 0);
+            for (int x = left + in; x < left + 13 - in; x++) for (int z = 1; z < 18; z++) {
+                boolean skin = x == left + in || x == left + 12 - in || z == 1 || z == 17 || j == 12 || j >= 9;
+                if (!skin) continue;
+                boolean end = z == 1 || z == 17, frame = (end ? (x - left) % 4 == 0 : z % 4 == 1) || j == 0;
+                if (end && j >= 9 && (x == left + in || x == left + 12 - in)) frame = true;
+                double g = Mesh.hash(x, j / 3, z / 2);
+                int c = frame ? WHITE : j % 3 == 2 && j < 9 ? 0xCFE8E4 : j < 9 ? Mesh.mix(g > .5 ? 0x78B04A : 0x9CCB5E, 0xA9D6DE, .35) : 0xB9DEE8;
+                v.set(x, 1 + j, z, c);
+            }
+        }
+        v.box(left + 5, 1, 17, 3, 5, 1, CHARCOAL);
+    }
+
+    /** Rows of panels on slim posts; later levels raise a second tier above them. */
+    private static VoxelModel solar(int level) {
+        VoxelModel v = plot(BuildingType.POWER_PLANT, 24, PAVING);
+        v.box(1, 0, 1, 22, 1, 22, 0x9FA58C);
+        for (int r = 0; r < Math.min(3, level + 1); r++) panels(v, 1 + r * 7, 3);
+        for (int r = 0; r < level - 2; r++) panels(v, 1 + r * 7, 12);
+        v.box(18, 1, 20, 5, 5, 3, WHITE).box(18, 1, 22, 5, 1, 1, CHARCOAL).box(19, 3, 22, 3, 1, 1, 0x7CFFB0 | VoxelModel.GLOW);
+        return v;
+    }
+
+    private static void panels(VoxelModel v, int z, int y) {
+        for (int j = 0; j < 5; j++) for (int x = 1; x < 23; x++) {
+            v.set(x, y + 4 - j, z + j, x % 7 == 1 ? 0xD5DBE0 : Mesh.hash(x, j, z) > .5 ? 0x2B4F86 : SOLAR);
+            if ((x == 4 || x == 19) && j == 2) v.box(x, 1, z + j, 1, y + 1, 1, WHITE);
+        }
+    }
+
+    /** A raked steel headframe over the shaft, beside a floating-roofed winding hall. */
+    private static VoxelModel mine(int level) {
+        VoxelModel v = plot(BuildingType.MINE, 32, CONCRETE);
+        // Raking steel headframe
+        for (int j = 0; j < 23; j++) {
+            int back = j * 5 / 23, lean = (22 - j) / 3;
+            v.box(6, 1 + j, 4 + back, 1, 1, 2, WHITE).box(12, 1 + j, 4 + back, 1, 1, 2, WHITE);
+            v.box(6, 1 + j, 11 + lean, 1, 1, 2, WHITE).box(12, 1 + j, 11 + lean, 1, 1, 2, WHITE);
+            if (j % 6 == 5) v.box(6, 1 + j, 4 + back, 7, 1, 1, STEEL).box(6, 1 + j, 11 + lean, 7, 1, 1, STEEL);
+        }
+        v.box(5, 23, 7, 1, 1, 6, ORANGE).box(13, 23, 7, 1, 1, 6, ORANGE);
+        glaze(v, 7, 1, 6, 5, 7, 5); v.box(6, 8, 5, 7, 1, 7, CHARCOAL);
+        // Winding hall: board-marked concrete under a floating roof
+        v.box(15, 1, 2, 8, 5, 11, CONCRETE); glaze(v, 15, 6, 2, 8, 2, 11);
+        glaze(v, 22, 1, 5, 1, 5, 6); v.box(17, 1, 12, 3, 5, 1, CHARCOAL);
+        v.box(14, 8, 1, 10, 1, 13, WHITE);
+        // Silos, then more storeys on the hall
+        if (level >= 2) silo(v, 3.5, 20.5, 12);
+        if (level >= 3) silo(v, 9.5, 20.5, 15);
+        for (int s = 0; s < level - 3; s++) {
+            int y = 9 + s * 6;
+            v.box(16, y, 3, 7, 5, 9, CHARCOAL); glaze(v, 16, y, 11, 7, 5, 1); glaze(v, 22, y, 4, 1, 5, 7);
+            v.box(15, y + 5, 2, 9, 1, 11, WHITE);
+        }
+        // Conveyor up to a heap
+        for (int i = 0; i < 8; i++) v.box(13 + i, 1 + i / 2, 17, 1, 1, 2, i % 2 == 0 ? CHARCOAL : ORE);
+        for (int j = 0; j < 4; j++) v.box(17 + j / 2, 1 + j, 15 + j, 7 - j, 1, 8 - 2 * j, j % 2 == 0 ? ORE : 0x9A5B35);
+        return v;
+    }
+
+    private static void silo(VoxelModel v, double x, double z, int h) {
+        v.cyl(x, 1, z, 2.6, h, WHITE).cyl(x, h - 2, z, 2.6, 1, ORANGE).cyl(x, h + 1, z, 1.8, 1, CHARCOAL);
+    }
+
+    /** A finned process hall with slim stacks, and polished vessels standing in a frame. */
+    private static VoxelModel refinery(int level) {
+        VoxelModel v = plot(BuildingType.REFINERY, 34, CONCRETE);
+        // Process hall: charcoal fins over a glazed base
+        glaze(v, 1, 1, 2, 14, 4, 12);
+        for (int x = 1; x < 15; x++) for (int z = 2; z < 14; z++) v.box(x, 5, z, 1, 8, 1, (x + z) % 2 == 0 ? CHARCOAL : 0x555D67);
+        v.box(1, 9, 2, 14, 1, 12, ORANGE).box(0, 13, 1, 16, 1, 14, WHITE).box(5, 1, 13, 4, 4, 1, 0xFF9A3C | VoxelModel.GLOW);
+        // Slim paired stacks
+        v.cyl(4.5, 14, 5, 1.6, 17, WHITE).cyl(4.5, 28, 5, 1.6, 1, ORANGE);
+        if (level >= 2) v.cyl(9.5, 14, 5, 1.6, 12, WHITE).cyl(9.5, 23, 5, 1.6, 1, ORANGE).box(6, 20, 5, 2, 1, 1, STEEL);
+        if (level >= 4) { v.box(2, 14, 8, 12, 5, 5, CHARCOAL); glaze(v, 2, 14, 12, 12, 5, 1); v.box(1, 19, 7, 14, 1, 7, WHITE); }
+        // Polished vessels in a frame
+        for (int i = 0; i < (level >= 3 ? 3 : 2); i++) { double z = 5 + i * 6.5; v.cyl(19.5, 2, z, 2.6, 13 - i * 2, STEEL).cyl(19.5, 15 - i * 2, z, 1.8, 1, WHITE).cyl(19.5, 7, z, 2.6, 1, WHITE).cyl(19.5, 1, z, 1.8, 1, CHARCOAL); }
+        v.box(15, 7, 5, 2, 1, 1, ORANGE).box(22, 10, 5, 1, 1, 13, ORANGE);
+        if (level >= 5) {
+            v.cyl(7, 1, 19.5, 2.5, 2, CHARCOAL);
+            for (int j = -3; j <= 3; j++) v.cyl(7, 6 + j, 19.5, Math.sqrt(14 - j * j), 1, j == 0 ? ORANGE : WHITE);
+        } else v.box(2, 1, 17, 11, 1, 6, SEDUM).box(3, 2, 18, 2, 2, 2, LEAF).box(9, 2, 20, 2, 1, 2, LEAF);
+        return v;
+    }
+
+    /** A small dark smelter with the melt glowing through its mouth, fed from a hopper. */
+    private static VoxelModel furnace(int level) {
+        VoxelModel v = plot(BuildingType.FURNACE, 32, CONCRETE);
+        for (int x = 1; x < 15; x++) for (int z = 1; z < 12; z++) v.box(x, 1, z, 1, 8, 1, (x + z) % 2 == 0 ? CHARCOAL : 0x555D67);
+        v.box(4, 1, 11, 5, 4, 1, 0xFF8A2C | VoxelModel.GLOW).box(3, 5, 11, 7, 1, 2, ORANGE);
+        v.box(0, 9, 0, 16, 1, 14, WHITE);
+        v.cyl(4.5, 10, 4, 1.7, 12, WHITE).cyl(4.5, 19, 4, 1.7, 1, ORANGE);
+        if (level >= 2) v.cyl(9.5, 10, 4, 1.7, 9, WHITE).cyl(9.5, 16, 4, 1.7, 1, ORANGE);
+        if (level >= 3) { glaze(v, 2, 10, 7, 11, 4, 5); v.box(1, 14, 6, 13, 1, 7, WHITE); }
+        // Ore hopper on legs, and a heap under its chute
+        int hop = level >= 4 ? 7 : 4;
+        v.box(17, 1, 2, 1, 6, 1, STEEL).box(22, 1, 2, 1, 6, 1, STEEL).box(17, 1, 8, 1, 6, 1, STEEL).box(22, 1, 8, 1, 6, 1, STEEL);
+        v.box(16, 7, 1, 8, hop, 9, STEEL).box(17, 6 + hop, 2, 6, 1, 7, ORE).box(16, 7, 1, 8, 1, 9, ORANGE).box(14, 8, 4, 3, 2, 3, CHARCOAL);
+        for (int j = 0; j < 3; j++) v.box(17 + j, 1 + j, 10 + j, 6 - 2 * j, 1, 5 - 2 * j, j % 2 == 0 ? ORE : 0x9A5B35);
+        if (level >= 5) for (int x = 2; x < 13; x++) v.box(x, 15, 7, 1, 1, 5, x % 4 == 1 ? WHITE : SOLAR);
+        return v;
+    }
+
+    /** A long hall under folded north lights; the glass office wing gains a storey each level. */
+    private static VoxelModel factory(int level) {
+        VoxelModel v = plot(BuildingType.FACTORY, 46, CONCRETE);
+        // Production hall with north lights in a smooth folded roof
+        v.box(1, 1, 1, 22, 9, 16, WHITE);
+        glaze(v, 2, 2, 16, 20, 3, 1); v.box(1, 6, 16, 22, 1, 1, CHARCOAL);
+        glaze(v, 2, 6, 1, 20, 2, 1); v.box(1, 1, 1, 22, 3, 1, CHARCOAL); glaze(v, 1, 6, 3, 1, 2, 12);
+        for (int s = 0; s < 4; s++) for (int i = 0; i < 6; i++) {
+            int x = 1 + s * 6 + i, top = 4 - i * 4 / 6;
+            if (x > 22) continue;
+            v.box(x, 10, 1, 1, top, 16, i == 0 ? GLASS : (i % 2 == 0 ? OFFWHITE : WHITE));
+        }
+        // Office wing: glass box on a timber plinth, cantilevered to the front
+        slats(v, 23, 1, 3, 7, 4, 12);
+        for (int s = 0; s < level; s++) {
+            int y = 5 + s * 7, in = s % 2 * 2; // every other storey steps back behind a terrace
+            v.box(22, y, 2, 10, 1, 18, CHARCOAL);
+            glaze(v, 23, y + 1, 3, 8, 6, 16 - in * 2);
+            v.box(22, y + 7, 2, 10, 1, 18 - in, WHITE);
+        }
+        greenRoof(v, 23, 6 + level * 7, 3, 8, 16 - (level - 1) % 2 * 2);
+        v.box(30, 1, 18, 1, 4, 1, CHARCOAL).box(23, 1, 18, 1, 4, 1, CHARCOAL);
+        // Loading dock and parcels
+        v.box(9, 1, 16, 6, 5, 1, CHARCOAL).box(3, 1, 19, 4, 3, 3, 0x3C9C94).box(8, 1, 19, 4, 3, 3, ORANGE).box(3, 4, 19, 4, 2, 3, WHITE);
+        return v;
+    }
+
+    /** Round white discs with glass between them, one more each level, under an observatory dome. */
+    private static VoxelModel lab(int level) {
+        VoxelModel v = plot(BuildingType.RESEARCH_LAB, 48, PAVING);
+        v.cyl(12, 0, 12, 11.5, 1, 0x8FAE5A).box(10, 0, 14, 4, 1, 10, PAVING);
+        glazeRound(v, 12, 1, 11, 7, 5);
+        v.cyl(12, 6, 11, 10, 1, WHITE);
+        int y = 7;
+        for (int s = 0; s < level; s++, y += 5) {
+            double r = 10.6 - s % 2 * 1.6 - s * .3;
+            glazeRound(v, 12, y, 11, r - 1.6, 4);
+            v.cyl(12, y + 4, 11, r, 1, WHITE);
+        }
+        v.cyl(12, y, 11, 9.6 - level * .4, 1, SEDUM).cyl(12, y, 11, 6, 1, WHITE);
+        // Observatory dome with an open slit
+        v.dome(12, y + 1, 11, 5.2, WHITE);
+        for (int j = 0; j < 6; j++) for (int k = 11; k < 17; k++) if (v.solid(12, y + 1 + j, k)) { v.set(11, y + 1 + j, k, CHARCOAL); v.set(12, y + 1 + j, k, CHARCOAL); }
+        v.box(10, 1, 17, 4, 4, 1, CHARCOAL);
+        for (int k : new int[] {4, 19}) v.box(k, 1, 14, 1, 5, 1, CHARCOAL);
+        v.box(2, 1, 19, 3, 2, 3, LEAF).box(20, 1, 20, 2, 3, 2, LEAF);
+        return v;
+    }
+
+    /** An open slip under a sweeping white roof, a hull in frame, and a glass drawing office. */
+    private static VoxelModel shipyard(int level) {
+        VoxelModel v = plot(BuildingType.SHIPYARD, 46, CONCRETE);
+        for (int i = 0; i < 48; i++) for (int k = 0; k < 40; k++) if (i % 12 == 0 || k % 10 == 9) v.set(i, 0, k, 0xA9A8A2);
+        // Slip: rails, cradle and the ribbed hull on it
+        v.box(8, 1, 4, 1, 1, 35, STEEL).box(23, 1, 4, 1, 1, 35, STEEL);
+        for (int z = 6; z < 36; z += 6) v.box(12, 1, z, 8, 2, 1, ORANGE);
+        for (int z = 5; z < 37; z++) {
+            double r = z < 12 ? 2.5 + (z - 5) * .45 : z > 31 ? 5.6 - (z - 31) * .5 : 5.6;
+            boolean rib = z % 4 == 1, clad = z < 24;
+            for (int x = 8; x < 24; x++) for (int y = 3; y < 16; y++) {
+                double q = Math.hypot(x + .5 - 16, y + .5 - 9);
+                if (q <= r && q > r - 1.3 && (rib || clad && y < 12)) v.set(x, y, z, rib ? STEEL : (x + z) % 7 == 0 ? OFFWHITE : WHITE);
+            }
+        }
+        // Roof: fins carrying a shallow curve over the back two thirds
+        for (int x = 2; x < 31; x++) {
+            int y = 21 + (int) Math.round(4 * Math.sin((x - 2) / 28.0 * Math.PI));
+            v.box(x, y, 1, 1, 1, 26, WHITE).box(x, y + 1, 3, 1, 1, 22, x % 5 < 3 ? SOLAR : WHITE);
+        }
+        for (int z = 2; z < 27; z += 8) v.box(2, 1, z, 1, 21, 2, CHARCOAL).box(30, 1, z, 1, 21, 2, CHARCOAL);
+        slats(v, 3, 1, 1, 27, 14, 1);
+        // Travelling gantry at the mouth
+        gantry(v, 31);
+        if (level >= 3) gantry(v, 36);
+        // Drawing office, a storey a level, over the stores
+        slats(v, 34, 1, 4, 11, 5, 14).box(38, 1, 17, 3, 5, 1, CHARCOAL);
+        for (int s = 0; s < level; s++) {
+            int y = 6 + s * 7, out = s % 2 * 2;
+            v.box(33 - out, y, 3, 14, 1, 18, s % 2 == 0 ? CHARCOAL : WHITE);
+            glaze(v, 34 - out, y + 1, 4, 12, 6, 15);
+            v.box(33 - out, y + 7, 3, 14, 1, 18, WHITE);
+        }
+        greenRoof(v, 34 - (level - 1) % 2 * 2, 7 + level * 7 - 1, 4, 12, 15);
+        // Plate stacks and parts
+        v.box(34, 1, 26, 9, 2, 5, STEEL).box(34, 3, 26, 9, 1, 5, 0x3C9C94).box(35, 1, 33, 4, 4, 4, ORANGE).box(41, 1, 33, 4, 4, 4, WHITE);
+        return v;
+    }
+
+    private static void gantry(VoxelModel v, int z) {
+        v.box(5, 1, z, 1, 19, 2, ORANGE).box(26, 1, z, 1, 19, 2, ORANGE).box(4, 20, z, 24, 2, 2, ORANGE).box(14, 18, z, 4, 2, 2, CHARCOAL);
+    }
+
+    /** Glass columns of growing algae beside a white process block; more columns each level. */
+    private static VoxelModel fuelPlant(int level) {
+        VoxelModel v = plot(BuildingType.FUEL_PLANT, 30, CONCRETE);
+        v.box(1, 1, 1, 22, 6, 7, WHITE); glaze(v, 2, 1, 7, 20, 4, 1);
+        v.box(10, 1, 7, 3, 4, 1, CHARCOAL).box(0, 7, 0, 24, 1, 10, WHITE);
+        greenRoof(v, 1, 8, 1, 22, 7);
+        for (int i = 0; i < level + 1; i++) {
+            double x = 4.5 + i % 3 * 7.5, z = i < 3 ? 13.5 : 20;
+            int h = i < 3 ? 15 : 11;
+            v.cyl(x, 1, z, 2.8, 1, CHARCOAL);
+            for (int j = 2; j < h; j++) v.cyl(x, j, z, 2.4, 1, j % 5 == 0 ? 0xCFE8E4 : Mesh.mix(0x4F9A3A, 0xA6D857, j / (double) h));
+            v.cyl(x, h, z, 2.8, 1, WHITE);
+        }
+        v.box(4, 17, 13, 16, 1, 1, STEEL).box(4, 15, 13, 1, 3, 1, STEEL).box(19, 8, 13, 1, 10, 1, STEEL).box(19, 17, 6, 1, 1, 8, STEEL).box(19, 9, 6, 1, 8, 1, STEEL);
+        if (level >= 3) { v.box(2, 9, 2, 10, 5, 5, CHARCOAL); glaze(v, 2, 9, 6, 10, 5, 1); v.box(1, 14, 1, 12, 1, 7, WHITE); }
+        return v;
+    }
+
+    /** Banks of humming cells with cyan light between the plates, and a hydrogen sphere. */
+    private static VoxelModel electrolyzer(int level) {
+        VoxelModel v = plot(BuildingType.ELECTROLYZER, 30, PAVING);
+        glaze(v, 1, 1, 1, 11, 6, 8); v.box(1, 1, 1, 4, 6, 8, WHITE).box(6, 1, 8, 3, 5, 1, CHARCOAL).box(0, 7, 0, 14, 1, 11, WHITE);
+        for (int i = 0; i < level; i++) {
+            int x = 1 + i % 3 * 5, z = i < 3 ? 13 : 19;
+            v.box(x, 1, z, 4, 1, 4, CHARCOAL);
+            for (int j = 2; j < 9; j++) v.box(x, j, z, 4, 1, 4, j % 3 == 1 ? 0x7CF2FF | VoxelModel.GLOW : j % 3 == 2 ? WHITE : STEEL);
+            v.box(x, 9, z, 4, 1, 4, WHITE);
+        }
+        double r = 3.8 + level * .3;
+        int up = 7;
+        v.cyl(18.5, 1, 6, 3, up - 2, CHARCOAL);
+        for (int j = -(int) r; j <= r; j++) v.cyl(18.5, up + j, 6, Math.sqrt(Math.max(1, r * r - j * j)), 1, j == 0 ? 0x4F9BC4 : WHITE);
+        v.box(18, 1, 12, 1, 1, 10, STEEL).box(16, 1, 14, 2, 1, 1, STEEL);
+        if (level >= 4) { v.box(2, 8, 2, 9, 5, 7, CHARCOAL); glaze(v, 2, 8, 8, 9, 5, 1); v.box(1, 13, 1, 11, 1, 9, WHITE); }
+        return v.box(17, 1, 20, 6, 2, 3, LEAF);
+    }
+
+    /** Containers under a thin canopy. */
+    static VoxelModel depot() {
+        VoxelModel v = new VoxelModel(16, 14, 16);
+        v.box(0, 0, 0, 16, 1, 16, CONCRETE);
+        for (int[] c : new int[][] {{1, 1, 1, 0x3C9C94}, {1, 5, 1, ORANGE}, {6, 1, 1, WHITE}, {11, 1, 1, ORANGE}, {11, 5, 1, SOLAR}})
+            for (int z = c[2]; z < c[2] + 9; z++) v.box(c[0], c[1], z, 4, 4, 1, z % 2 == 0 ? c[3] : Mesh.shade(c[3], .9));
+        v.box(1, 1, 12, 3, 3, 3, TIMBER).box(5, 1, 12, 2, 2, 2, TIMBER);
+        for (int i = 0; i < 3; i++) v.cyl(9.5 + i * 2.3, 1, 13.5, 1.2, 3, 0x4F9BC4);
+        for (int x : new int[] {0, 15}) v.box(x, 1, 0, 1, 11, 1, CHARCOAL).box(x, 1, 10, 1, 11, 1, CHARCOAL);
+        v.box(0, 12, 0, 16, 1, 12, WHITE);
+        for (int x = 2; x < 14; x += 4) v.box(x, 12, 2, 2, 1, 8, SOLAR);
+        return v;
+    }
+
+    /** Steel poles and boards around a site while it goes up. */
+    static VoxelModel scaffold(int w, int d, int h) {
+        int W = w * 8, D = d * 8;
+        VoxelModel v = new VoxelModel(W, h + 3, D);
+        for (int x = 0; x < W; x += Math.max(1, (W - 1) / (w))) for (int z = 0; z < D; z++) if (z == 0 || z == D - 1) v.box(x, 0, z, 1, h + 2, 1, 0xD9DDE0);
+        for (int z = 0; z < D; z += Math.max(1, (D - 1) / (d))) for (int x = 0; x < W; x++) if (x == 0 || x == W - 1) v.box(x, 0, z, 1, h + 2, 1, 0xD9DDE0);
+        for (int y = 5; y < h + 2; y += 6) { v.box(0, y, 0, W, 1, 1, STEEL).box(0, y, D - 1, W, 1, 1, STEEL).box(0, y, 0, 1, 1, D, STEEL).box(W - 1, y, 0, 1, 1, D, STEEL); }
+        return v;
+    }
+}
