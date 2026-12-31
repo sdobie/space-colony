@@ -33,6 +33,10 @@ public class World {
     public long aidArrivesTick = NO_AID;
     /** Whether Earth has sent its one emergency shipment. */
     public boolean aidUsed;
+    /** Where the player is on the road to space (Plan 16); a bare world starts at the end of it. */
+    public Road.Chapter chapter = Road.Chapter.OPEN;
+    /** Days in a row Earth Hub has stood on its own, for chapter 2. */
+    public int steadyDays;
     /** Ids of bodies whose resources the player has seen (Plan 9). Sorted for stable saves. */
     public final SortedSet<String> surveyedBodies = new TreeSet<>();
 

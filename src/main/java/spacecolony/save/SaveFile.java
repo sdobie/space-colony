@@ -13,9 +13,12 @@ import java.util.TreeSet;
 import spacecolony.sim.Body;
 import spacecolony.sim.Building;
 import spacecolony.sim.Event;
+import spacecolony.sim.GoalState;
 import spacecolony.sim.Placement;
 import spacecolony.sim.Resource;
+import spacecolony.sim.Road;
 import spacecolony.sim.Route;
+import spacecolony.sim.Workforce;
 import spacecolony.sim.BuildingType;
 import spacecolony.sim.EventKind;
 import spacecolony.sim.EventSeverity;
@@ -28,7 +31,7 @@ import spacecolony.sim.World;
 import spacecolony.sim.phases.TransitPhase;
 import spacecolony.world.WorldGenerator;
 
-/** Save/load entry points. Schema version 10. */
+/** Save/load entry points. Schema version 11. */
 public final class SaveFile {
     /**
      * v2 (Plan 6) adds randomEventsEnabled, ship orbitingBodyId and transit destBodyId.
@@ -42,8 +45,10 @@ public final class SaveFile {
      * v8 (Plan 13) adds ship fuelWaitDays; a route halted for fuel in a v7 save starts loading again.
      * v9 (Plan 14) adds aidArrivesTick, aidUsed and site stuckDays.
      * v10 (Plan 15) adds building x, z and turn; older buildings are found a spot.
+     * v11 (Plan 16) adds chapter, steadyDays and building priority. In older games space is already
+     * open: shipyards become spaceports and the techs that unlock buildings are known.
      */
-    public static final int SCHEMA_VERSION = 10;
+    public static final int SCHEMA_VERSION = 11;
     /** Oldest schema {@link #fromJson} still reads; v1 files load with the v2 defaults. */
     public static final int MIN_READABLE_VERSION = 1;
     private SaveFile() {}
@@ -83,6 +88,8 @@ public final class SaveFile {
         root.put("randomEventsEnabled", new JsonValue.JsonBool(w.randomEventsEnabled));
         root.put("aidArrivesTick", num(w.aidArrivesTick));
         root.put("aidUsed", new JsonValue.JsonBool(w.aidUsed));
+        root.put("chapter", str(w.chapter.name()));
+        root.put("steadyDays", num(w.steadyDays));
         root.put("surveyedBodies", buildSurveyed(w));
         root.put("bodies",        buildBodies(w));
         root.put("ships",         buildShips(w));
@@ -142,6 +149,7 @@ public final class SaveFile {
             bo.put("x", num(b.x));
             bo.put("z", num(b.z));
             bo.put("turn", num(b.turn));
+            bo.put("priority", str(b.priority.name()));
             if (b.damagedBy != null) {
                 bo.put("damagedBy", str(b.damagedBy.name()));
                 bo.put("damagedTick", num(b.damagedTick));
@@ -288,8 +296,12 @@ public final class SaveFile {
             }
         }
 
-        // Before v10 buildings had no positions: find each one a spot on the colony's land.
-        if (version < 10) for (Body b : w.bodies) for (Site s : b.sites) Placement.placeAll(w, s);
+        w.chapter = root.values().get("chapter") instanceof JsonValue.JsonString ch
+            ? Road.Chapter.valueOf(ch.value()) : Road.Chapter.OPEN;
+        w.steadyDays = root.values().get("steadyDays") instanceof JsonValue.JsonNumber sd ? (int) sd.asLong() : 0;
+
+        // Before v10 buildings had no positions, and a spaceport needs more room than the shipyard it was.
+        if (version < 11) for (Body b : w.bodies) for (Site s : b.sites) settle(w, s);
 
         // Before v4 there were no surveys: every settled body counts as surveyed.
         w.surveyedBodies.clear();
@@ -317,6 +329,10 @@ public final class SaveFile {
         for (JsonValue v : ((JsonValue.JsonArray) tech.values().get("researched")).values()) {
             w.tech.researched.add(((JsonValue.JsonString) v).value());
         }
+        // Plan 16 counts techs; what an older game had learnt before it was given the five below.
+        int learnt = w.tech.researched.size();
+        if (version < 11) for (String id : List.of("metalworking", "manufacturing", "fuel-chemistry", "rocketry", "orbital-launch"))
+            w.tech.researched.add(id);
         JsonValue activeId = tech.values().get("activeId");
         w.tech.activeId = activeId instanceof JsonValue.JsonString jsa ? jsa.value() : null;
         w.tech.accumulatedPoints = ((JsonValue.JsonNumber) tech.values().get("accumulatedPoints")).asDouble();
@@ -325,17 +341,30 @@ public final class SaveFile {
         for (JsonValue v : ((JsonValue.JsonArray) goals.values().get("achieved")).values()) {
             w.goals.achieved.add(((JsonValue.JsonString) v).value());
         }
+        if (version < 11) w.goals.achieved.add("first-launch"); // it flew before anyone counted
         if (goals.values().get("tallies") instanceof JsonValue.JsonObject tallies) {
             tallies.values().forEach((k, v) -> {
                 if (v instanceof JsonValue.JsonNumber n) w.goals.tallies.put(k, n.asLong());
             });
         }
+        if (version < 11 && learnt > 0) w.goals.tallies.put(GoalState.TECHS, (long) learnt);
 
         for (JsonValue ev : ((JsonValue.JsonArray) root.values().get("events")).values()) {
             w.emit(loadEvent((JsonValue.JsonObject) ev));
         }
 
         return w;
+    }
+
+    /**
+     * Finds a spot for every building with none. A town that grew over the ground a spaceport needs
+     * is laid out afresh, biggest first, rather than losing it.
+     */
+    private static void settle(World w, Site s) {
+        Placement.placeAll(w, s);
+        if (s.buildings.stream().allMatch(Building::isPlaced)) return;
+        for (Building b : s.buildings) b.x = b.z = -1;
+        Placement.placeAll(w, s);
     }
 
     private static Site loadSite(String bodyId, JsonValue.JsonObject o, int version) {
@@ -359,8 +388,9 @@ public final class SaveFile {
         if (o.values().get("stuckDays") instanceof JsonValue.JsonNumber sd) s.stuckDays = (int) sd.asLong();
         for (JsonValue bv : ((JsonValue.JsonArray) o.values().get("buildings")).values()) {
             JsonValue.JsonObject bo = (JsonValue.JsonObject) bv;
-            BuildingType type = BuildingType.valueOf(
-                ((JsonValue.JsonString) bo.values().get("type")).value());
+            String typeName = ((JsonValue.JsonString) bo.values().get("type")).value();
+            boolean yard = typeName.equals("SHIPYARD"); // before v11
+            BuildingType type = yard ? BuildingType.SPACEPORT : BuildingType.valueOf(typeName);
             int level = (int) ((JsonValue.JsonNumber) bo.values().get("level")).asLong();
             Building b = new Building(type, level);
             b.enabled = ((JsonValue.JsonBool) bo.values().get("enabled")).value();
@@ -372,6 +402,15 @@ public final class SaveFile {
                 b.z = (int) bz.asLong();
                 if (bo.values().get("turn") instanceof JsonValue.JsonNumber q) b.turn = (int) q.asLong() & 3;
             }
+            if (yard) {
+                // Finished with its stages, at least as fast as it was, and any work on it done.
+                int was = b.level + (b.daysLeft > 0 ? 1 : 0);
+                b.level = was <= 1 ? 3 : was <= 3 ? 4 : 5;
+                b.daysLeft = 0;
+                b.x = b.z = -1;
+            }
+            String prio = optString(bo, "priority");
+            if (prio != null) b.priority = Workforce.Priority.valueOf(prio);
             String cause = optString(bo, "damagedBy");
             if (cause != null) {
                 b.damagedBy = EventKind.valueOf(cause);

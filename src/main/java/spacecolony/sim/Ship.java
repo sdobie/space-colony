@@ -25,7 +25,7 @@ public class Ship {
     public Transit transit;
     /** Work-days left while {@link ShipState#BUILDING}; 0 once built. */
     public int buildDaysLeft;
-    /** The shipyard building (by its per-site id) building this ship; 0 once built. */
+    /** The spaceport building (by its per-site id) building this ship; 0 once built. */
     public int yardBuildingId;
     public final Map<Resource, Double> cargo = new EnumMap<>(Resource.class);
     /** Fuel aboard, per fuel (Plan 10): HYDROGEN and SYNFUEL. */

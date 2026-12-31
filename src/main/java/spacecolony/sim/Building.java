@@ -20,6 +20,9 @@ public class Building {
     /** The tick {@link #damagedBy} happened; meaningful only while it is set. */
     public long damagedTick;
 
+    /** Whose turn it is when workers are shared out (Plan 16). */
+    public Workforce.Priority priority = Workforce.Priority.NORMAL;
+
     /** The corner tile it stands on (Plan 15), or -1 for a building with no position. */
     public int x = -1, z = -1;
     /** Quarter turns from its door facing {@code +z}, 0 to 3. */

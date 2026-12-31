@@ -10,6 +10,7 @@ import spacecolony.sim.PopCapBreakdown;
 import spacecolony.sim.Resource;
 import spacecolony.sim.Ship;
 import spacecolony.sim.ShipState;
+import spacecolony.sim.ShipYards;
 import spacecolony.sim.Site;
 import spacecolony.sim.TechEffects;
 import spacecolony.sim.TechState;
@@ -99,13 +100,13 @@ public final class ProductionPhase {
         }
     }
 
-    /** A day's work on every ship under construction at {@code s}: its yard's level (damage pauses it). */
+    /** A day's work on every ship under construction at {@code s}: its spaceport's speed (damage or half a crew pauses it). */
     private static void advanceShipBuilds(World w, Body b, Site s) {
         for (Ship ship : w.ships) {
             if (ship.state != ShipState.BUILDING || !s.id.equals(ship.currentSiteId)) continue;
             Building yard = s.findBuilding(ship.yardBuildingId);
-            if (yard == null || !yard.isOperational()) continue;
-            ship.buildDaysLeft -= yard.level;
+            if (yard == null || !ShipYards.canBuild(yard) || !ShipYards.crewed(s, yard)) continue;
+            ship.buildDaysLeft -= ShipYards.speed(yard.level);
             if (ship.buildDaysLeft > 0) continue;
             ship.buildDaysLeft = 0;
             ship.yardBuildingId = 0;

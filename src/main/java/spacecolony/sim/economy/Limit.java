@@ -10,6 +10,8 @@ public enum Limit {
     SHORT_INPUT,
     /** A fuel plant leaving the farms their planting stock (Plan 13). */
     RESERVED,
+    /** Not enough people to run it at full speed (Plan 16). */
+    SHORT_STAFF,
     /** Power demand outran supply. */
     BROWNOUT,
     /** A farm under impact dust from a meteor strike makes less FOOD. */

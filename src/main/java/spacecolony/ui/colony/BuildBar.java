@@ -10,6 +10,7 @@ import java.awt.RenderingHints;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import javax.swing.BorderFactory;
@@ -29,6 +30,10 @@ public final class BuildBar extends JPanel {
     /** Each button is named this plus its {@link BuildingType}. */
     public static final String BUTTON_PREFIX = "build.";
     static final int HEIGHT = 76;
+    /** What the player can order, in the order a town grows. */
+    static final List<BuildingType> TYPES = List.of(BuildingType.WATER_PUMP, BuildingType.FARM, BuildingType.POWER_PLANT,
+        BuildingType.HABITAT, BuildingType.MINE, BuildingType.FURNACE, BuildingType.RESEARCH_LAB, BuildingType.REFINERY,
+        BuildingType.FACTORY, BuildingType.FUEL_PLANT, BuildingType.ELECTROLYZER, BuildingType.SPACEPORT);
 
     private final Map<BuildingType, Item> items = new EnumMap<>(BuildingType.class);
 
@@ -41,7 +46,7 @@ public final class BuildBar extends JPanel {
         setBackground(UiColors.PANEL_BACKGROUND);
         setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(UiColors.PANEL_BORDER),
             BorderFactory.createEmptyBorder(4, 4, 4, 4)));
-        for (BuildingType t : BuildingType.values()) {
+        for (BuildingType t : TYPES) {
             Item item = new Item(t);
             item.addActionListener(e -> picked.accept(item.isSelected() ? t : null));
             item.addMouseListener(new MouseAdapter() {
@@ -65,10 +70,21 @@ public final class BuildBar extends JPanel {
         i.repaint();
     }
 
+    /** Shows {@code t} with a padlock in place of its cost while something other than money keeps it closed. */
+    void setLocked(BuildingType t, boolean locked) {
+        Item i = items.get(t);
+        if (i.locked == locked) return;
+        i.locked = locked;
+        i.repaint();
+    }
+
+    boolean isLocked(BuildingType t) { return items.get(t).locked; }
+
     private static String shortName(BuildingType t) {
         return switch (t) {
             case RESEARCH_LAB -> "Lab";
             case POWER_PLANT -> "Power";
+            case WATER_PUMP -> "Pump";
             case ELECTROLYZER -> "Electrolysis";
             default -> BuildingCatalog.displayName(t);
         };
@@ -77,6 +93,7 @@ public final class BuildBar extends JPanel {
     /** Icon, name and cost. */
     private static final class Item extends JToggleButton {
         private final BuildingType type;
+        private boolean locked;
 
         Item(BuildingType type) {
             super(shortName(type));
@@ -107,8 +124,15 @@ public final class BuildBar extends JPanel {
             FontMetrics fm = g.getFontMetrics();
             g.setColor(UiColors.FOREGROUND);
             g.drawString(getText(), (w - fm.stringWidth(getText())) / 2, 45);
-            paintCost(g, w);
+            if (locked) paintLock(g, w / 2); else paintCost(g, w);
             g.dispose();
+        }
+
+        private static void paintLock(Graphics2D g, int mid) {
+            g.setColor(UiColors.FOREGROUND);
+            g.setStroke(new java.awt.BasicStroke(1.6f));
+            g.drawArc(mid - 3, 50, 6, 8, 0, 180);
+            g.fillRoundRect(mid - 5, 54, 11, 8, 3, 3);
         }
 
         private void paintCost(Graphics2D g, int w) {

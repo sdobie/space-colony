@@ -8,7 +8,7 @@ import java.awt.RenderingHints;
 import java.awt.geom.RoundRectangle2D;
 import javax.swing.JComponent;
 
-/** A thin rounded progress bar the width of its row (Plan 10 §6.1: labs, shipyards, construction). */
+/** A thin rounded progress bar the width of its row (Plan 10 §6.1: labs, spaceports, construction). */
 public final class ProgressBar extends JComponent {
     static final Color TRACK = new Color(255, 255, 255, 28);
     private final double fraction;

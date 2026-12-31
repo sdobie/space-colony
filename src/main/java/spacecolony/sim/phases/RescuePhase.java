@@ -23,7 +23,7 @@ public final class RescuePhase {
         if (w.aidArrivesTick != World.NO_AID && w.tick >= w.aidArrivesTick) deliverAid(w);
         for (Body b : w.bodies) {
             for (Site s : b.sites) {
-                s.stuckDays = DeadEnd.isStuck(s) ? s.stuckDays + 1 : 0;
+                s.stuckDays = DeadEnd.isStuck(w, s) ? s.stuckDays + 1 : 0;
                 if (s.stuckDays == DeadEnd.DECLARE_DAYS) declare(w, b, s);
             }
         }

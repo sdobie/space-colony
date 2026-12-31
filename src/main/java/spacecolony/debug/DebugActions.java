@@ -94,7 +94,7 @@ public final class DebugActions {
     }
 
     /**
-     * Sets every build and upgrade under way at {@code s}, and every ship its shipyards are
+     * Sets every build and upgrade under way at {@code s}, and every ship its spaceports are
      * building, to finish on the next day.
      */
     static void finishConstruction(spacecolony.sim.World w, Site s) {

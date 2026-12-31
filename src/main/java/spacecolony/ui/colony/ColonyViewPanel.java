@@ -42,6 +42,8 @@ import spacecolony.sim.Construction;
 import spacecolony.sim.Footprint;
 import spacecolony.sim.Resource;
 import spacecolony.sim.Site;
+import spacecolony.sim.Placement;
+import spacecolony.sim.Unlocks;
 import spacecolony.sim.World;
 import spacecolony.sim.commands.BuildBuildingCommand;
 import spacecolony.sim.commands.Command;
@@ -101,6 +103,9 @@ public final class ColonyViewPanel extends JPanel {
     private long lastFrame;
     private double playClock, waterClock;
     private BufferedImage back;
+    /** The first rocket is flying, and the camera is still ours to move. */
+    private boolean watching;
+    private volatile boolean watchLaunch;
 
     private final Object swap = new Object();
     private BufferedImage front;
@@ -155,10 +160,25 @@ public final class ColonyViewPanel extends JPanel {
         String before = siteId;
         Site s = site();
         if (s == null) { snapshot = null; return; }
-        if (before != null && !before.equals(s.id)) { camera.set(HOME); pick(null); }
+        if (!s.id.equals(before)) {
+            camera.set(firstLook(engine.world(), s));
+            if (before != null) pick(null);
+        }
         snapshot = ColonySnapshot.of(engine.world(), s, engine.queuedCommands());
-        for (BuildingType t : BuildingType.values()) bar.setWhyNot(t, whyNotAfford(s, t));
+        for (BuildingType t : BuildBar.TYPES) {
+            bar.setWhyNot(t, whyNotAfford(s, t));
+            bar.setLocked(t, !Unlocks.open(engine.world(), t));
+        }
         if (tool != null && !bar.button(tool).isEnabled()) pick(null);
+    }
+
+    /** The depot from the south, or the depot and the nearest river bank while there is no pump on it. */
+    private static Camera firstLook(World w, Site s) {
+        if (s.buildings.stream().anyMatch(b -> b.type == BuildingType.WATER_PUMP) || !Placement.land(w, s).hasWater()) return HOME;
+        Placement.Spot bank = Placement.bestSpot(w, s, BuildingType.WATER_PUMP);
+        if (bank == null) return HOME;
+        return new Camera(HOME.x() + (bank.x() - HOME.x()) * .5, HOME.y(), HOME.z() + (bank.z() - HOME.z()) * .5,
+            HOME.yaw(), HOME.pitch(), HOME.dist());
     }
 
     /** As {@link Construction#whyNotBuild}, once the buildings already ordered today are paid for. */
@@ -167,7 +187,7 @@ public final class ColonyViewPanel extends JPanel {
         for (Command c : engine.queuedCommands())
             if (c instanceof BuildBuildingCommand bb && bb.siteId().equals(s.id))
                 Construction.buildCost(bb.type()).resources().forEach((r, v) -> left.merge(r, -v, Double::sum));
-        return Construction.whyNotBuild(left, t);
+        return Construction.whyNotBuild(engine.world(), left, t);
     }
 
     public void setDetail(ColonyDetail d) { scale = d.scale(); }
@@ -253,7 +273,7 @@ public final class ColonyViewPanel extends JPanel {
     public int barHeight() { return getHeight() - bar.getY(); }
 
     @Override public void doLayout() {
-        int w = Math.min(getWidth() - 16, 11 * 82);
+        int w = Math.min(getWidth() - 16, 12 * 78);
         bar.setBounds((getWidth() - w) / 2, getHeight() - BuildBar.HEIGHT - 8, w, BuildBar.HEIGHT);
     }
 
@@ -272,6 +292,7 @@ public final class ColonyViewPanel extends JPanel {
                 mouse = e.getPoint();
                 if (!dragged && e.getPoint().distance(pressedAt) < 4) return;
                 dragged = true;
+                watchLaunch = false;
                 double dx = e.getX() - last.x, dy = e.getY() - last.y;
                 last = e.getPoint();
                 if (SwingUtilities.isLeftMouseButton(e) && !e.isAltDown()) camera.updateAndGet(c -> c.panned(-dx, -dy, ColonyMap.SIZE));
@@ -287,6 +308,7 @@ public final class ColonyViewPanel extends JPanel {
                 else if (SwingUtilities.isRightMouseButton(e)) pick(null);
             }
             @Override public void mouseWheelMoved(MouseWheelEvent e) {
+                watchLaunch = false;
                 camera.updateAndGet(c -> c.zoomed(Math.pow(1.08, e.getPreciseWheelRotation())));
             }
         };
@@ -321,6 +343,7 @@ public final class ColonyViewPanel extends JPanel {
     /** Moves the camera by the keys held down. */
     private void glide(double dt) {
         if (held.isEmpty()) return;
+        watchLaunch = false;
         double right = held(KeyEvent.VK_D, KeyEvent.VK_RIGHT, KeyEvent.VK_A, KeyEvent.VK_LEFT);
         double down = held(KeyEvent.VK_S, KeyEvent.VK_DOWN, KeyEvent.VK_W, KeyEvent.VK_UP);
         double spin = held(KeyEvent.VK_E, KeyEvent.VK_E, KeyEvent.VK_Q, KeyEvent.VK_Q);
@@ -397,6 +420,11 @@ public final class ColonyViewPanel extends JPanel {
             waterClock += dt;
             double play = dt * pace;
             playClock += play;
+            if (watchLaunch) follow(play);
+            else if (Math.abs(camera.get().y() - HOME.y()) > .01) { // back down to the ground afterwards
+                double k = 1 - Math.exp(-dt * 2);
+                camera.updateAndGet(c -> new Camera(c.x(), c.y() + (HOME.y() - c.y()) * k, c.z(), c.yaw(), c.pitch(), c.dist()));
+            }
             Camera c = camera.get();
             boolean still = !c.equals(drawnCamera) || renderer.width() != w || renderer.height() != h;
             renderer.size(w, h);
@@ -405,6 +433,9 @@ public final class ColonyViewPanel extends JPanel {
                 renderer.sky(scene.look().skyTop(), scene.look().skyLow());
                 drawnSnapshot = s;
             }
+            float[] pad = scene.firstFlight();
+            if (pad != null && !watching) { watching = watchLaunch = true; }
+            if (pad == null) watching = watchLaunch = false;
             if (scene.advance(play)) { renderer.renderShadows(scene.still()); still = true; }
             if (still) { renderer.renderStatic(scene.still(), c); drawnCamera = c; }
             Mesh moving = scene.moving(playClock);
@@ -414,6 +445,15 @@ public final class ColonyViewPanel extends JPanel {
             frames++;
             return done;
         }
+    }
+
+    /** Eases the camera towards the pad and up after the first rocket, until the player takes it back. */
+    private void follow(double dt) {
+        float[] pad = scene.firstFlight();
+        if (pad == null) return;
+        double k = 1 - Math.exp(-dt * 1.6);
+        camera.updateAndGet(c -> new Camera(c.x() + (pad[0] - c.x()) * k, c.y() + (Math.min(scene.flightHeight() * .8, 16) + pad[1] + 2 - c.y()) * k,
+            c.z() + (pad[2] - c.z()) * k, c.yaw(), c.pitch() + (.42 - c.pitch()) * k, c.dist() + (34 - c.dist()) * k));
     }
 
     /** The ghost in hand or the outlines, and the line of words that goes with them. */
@@ -428,7 +468,9 @@ public final class ColonyViewPanel extends JPanel {
             if (c == null) { say(name + ": click where it should go. R turns it, Esc cancels.", false); return; }
             String why = s.whyNot(t, c[0], c[1], q);
             scene.ghost(moving, t, c[0], c[1], q, why == null);
-            say(why != null ? why : name + ": click to build, R to turn, Shift-click for several, Esc to cancel", why != null);
+            String ground = why != null ? null : Placement.groundWords(s.land(), t, c[0], c[1], q);
+            say(why != null ? why : ground != null ? name + ": click to build, R to turn. " + ground
+                : name + ": click to build, R to turn, Shift-click for several, Esc to cancel", why != null);
             return;
         }
         double[] at = mouse == null ? null : pickPoint(mouse);

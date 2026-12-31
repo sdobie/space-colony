@@ -4,15 +4,13 @@ import java.util.List;
 import spacecolony.engine.Selection;
 import spacecolony.engine.Speed;
 import spacecolony.sim.BuildingType;
-import spacecolony.sim.Ship;
-import spacecolony.sim.ShipClass;
-import spacecolony.sim.ShipState;
+import spacecolony.sim.Road;
 import spacecolony.sim.Site;
 import spacecolony.sim.World;
 
 /**
- * The tutorial's 12 steps (Plan 6 §5.3): run the clock, read a colony, research, build a
- * colonizer, fly it to Mars and found a colony there. Completion tests look only at game state,
+ * The tutorial's steps (Plan 6 §5.3, rewritten for Plan 16's opening): start the clock, place the
+ * first buildings, finish chapter 1, then dig and research. Completion tests look only at game state,
  * so a player learns by using the real controls.
  */
 public final class TutorialScript {
@@ -24,12 +22,10 @@ public final class TutorialScript {
     public static final String T_GOALS = "topbar.goals";
     public static final String T_COLONY_LIST = "colonylist";
     public static final String T_DETAIL = "detail";
-    /** The build bar's research lab button (BuildBar.BUTTON_PREFIX + RESEARCH_LAB). */
-    public static final String T_BUILD_LAB = "build.RESEARCH_LAB";
-    public static final String T_BUILD_SHIP = "detail.buildShip";
-    public static final String T_DISPATCH = "detail.dispatch";
-    public static final String T_FOUND_COLONY = "detail.foundColony";
-    public static final String T_SPHERE = "bodyview.sphere";
+    /** The card with the current chapter's steps (RoadCard.TARGET). */
+    public static final String T_ROAD = "road";
+    /** The build bar's buttons are this and the building's type (BuildBar.BUTTON_PREFIX). */
+    public static final String T_BUILD = "build.";
 
     public static final String HUB = "site-earth-hub";
     /** The Earth Hub card in the colony list (ColonyListPanel.cardName(HUB)). */
@@ -40,80 +36,81 @@ public final class TutorialScript {
     public static List<TutorialStep> steps() {
         return List.of(
             manual("welcome", "Welcome to Space Colony",
-                "<p>You run a young space program with one base, <b>Earth Hub</b>. The goal is a network"
-                + " of colonies across the solar system, kept alive by the ships you send between them.</p>"
-                + "<p>The game is paused. This tutorial walks you through your first new colony.</p>",
+                "<p>You lead forty people camped around a depot by a river on Earth. This is <b>Earth Hub</b>. Make it"
+                + " a town that feeds itself, learn to build rockets, and launch the first one.</p>"
+                + "<p>After that the solar system is yours to settle. This tutorial covers the first few weeks."
+                + " The game is paused for now.</p>",
                 List.of()),
+            manual("road", "The road to space",
+                "<p>This card lists what to do next. Finish a chapter and Earth sends building materials.</p>"
+                + "<p>The steps can be done in any order, and more than one at a time.</p>",
+                List.of(T_ROAD)),
             auto("start-clock", "Start the clock",
-                "<p>Press <b>1×</b> in the top bar to start time. One tick is one day. The faster speeds"
-                + " and pause sit next to it.</p>",
+                "<p>Press <b>1×</b> in the top bar to start time. One tick is one day, and what you order"
+                + " starts on the next one. The faster speeds and pause sit next to it.</p>",
                 List.of(T_X1), null,
-                c -> c.speed() != Speed.PAUSED),
-            auto("select-hub", "Look at your base",
-                "<p>The middle of the screen is Earth Hub itself. Drag to move, right-drag to turn and use"
-                + " the wheel to zoom.</p>"
-                + "<p>Then click <b>Earth Hub</b> in the colony list on the left, or any building.</p>",
+                c -> c.speed() != Speed.PAUSED || reached(c.world(), Road.Chapter.STANDING)),
+            build("build-pump", "Water first", BuildingType.WATER_PUMP,
+                "<p>Click <b>Pump</b> in the bar along the bottom, then click the river bank where the outline"
+                + " turns green. A pump stands with its feet in the water.</p>"
+                + "<p>Drag to move the view, right-drag to turn it and use the wheel to zoom.</p>"),
+            build("build-farm", "Then food", BuildingType.FARM,
+                "<p>Place a <b>Farm</b> on open ground. Farms like good soil near the river: the line above the"
+                + " bar says how good a spot is. <b>R</b> turns the building.</p>"
+                + "<p>Buildings cost METAL and COMPONENTS and take a few days to go up. Watch the crane.</p>"),
+            build("build-power", "Turn the lights on", BuildingType.POWER_PLANT,
+                "<p>Pumps, farms and most other buildings need power. Place a <b>Power</b> plant and they start"
+                + " working.</p>"),
+            auto("select-hub", "Look at your colony",
+                "<p>Click <b>Earth Hub</b> in the colony list on the left.</p>",
                 List.of(T_HUB_CARD, T_COLONY_LIST), null,
                 c -> Selection.site(HUB).equals(c.selection())),
             manual("read-dock", "Reading a colony",
-                "<p>The panel on the right shows the selected colony: population against its cap,"
-                + " morale, each resource's stock, its net change per day and how long it will last.</p>"
-                + "<p>Click a resource to see what makes and uses it. Keep an eye on food and water."
-                + " When they run out, morale and population fall.</p>"
-                + "<p>Click a building in the colony to see how it's doing, and to upgrade or repair it.</p>",
+                "<p>This panel shows people, morale, and how many jobs are filled. A building short of workers"
+                + " makes less.</p>"
+                + "<p>Below are the stocks, their change per day and how long they will last. Click one to see what"
+                + " makes and uses it. Watch food and water.</p>"
+                + "<p>Click a building in the colony to upgrade it, repair it or change who gets workers first.</p>",
                 List.of(T_DETAIL)),
-            auto("build-lab", "Build a research lab",
-                "<p>Research needs a lab. Click <b>Lab</b> in the bar along the bottom, then click a clear"
-                + " spot where the outline turns green. <b>R</b> turns it. Hold the mouse over a button to see"
-                + " what that building makes and uses, and what it would change here.</p>"
-                + "<p>Buildings cost METAL and COMPONENTS from the colony's stock and take a few days to go"
-                + " up. Watch the crane.</p>",
-                List.of(T_BUILD_LAB), "Open the Colony tab above first.",
-                c -> hasBuilding(c.world(), BuildingType.RESEARCH_LAB)),
+            build("build-habitat", "Room to grow", BuildingType.HABITAT,
+                "<p>People arrive while there are homes, food and water. Place a <b>Habitat</b> to house more of"
+                + " them. More people fill more jobs.</p>"),
+            auto("foothold", "Finish the chapter",
+                "<p>You need 60 people, with food and water holding steady. Try <b>16×</b> while you wait. The"
+                + " card on the left shows what is left.</p>",
+                List.of(T_X16), null,
+                c -> reached(c.world(), Road.Chapter.STANDING)),
+            build("build-mine", "Dig", BuildingType.MINE,
+                "<p>Chapter 2 is about making your own materials. Place a <b>Mine</b>, and look for rocky ground:"
+                + " a mine digs more there.</p>"
+                + "<p>A furnace or refinery then turns its ORE into METAL.</p>"),
+            build("build-lab", "Build a research lab", BuildingType.RESEARCH_LAB,
+                "<p>Buildings with a padlock need research, and research needs a lab. Place a <b>Lab</b>.</p>"),
             auto("research", "Start researching",
-                "<p>Open <b>Tech</b> in the top bar and click any tech without a lock. Research points"
-                + " come from your labs every day, starting once the lab is finished.</p>",
+                "<p>Open <b>Tech</b> in the top bar and click <b>Metalworking</b>, which opens the refinery."
+                + " Manufacturing, Fuel Chemistry, Rocketry and Orbital Launch lead on from there to your"
+                + " spaceport.</p>",
                 List.of(T_TECH), null,
                 c -> c.world().tech.activeId != null || !c.world().tech.researched.isEmpty()),
-            auto("build-colonizer", "Build a colonizer",
-                "<p>New colonies start with a colonizer ship. With Earth Hub selected, click"
-                + " <b>Build ship...</b>, choose <b>COLONIZER</b> and press OK.</p>"
-                + "<p>It costs 60 METAL and 20 COMPONENTS and takes 40 days at Earth Hub's shipyard.</p>",
-                List.of(T_BUILD_SHIP), "Select Earth Hub in the colony list first.",
-                c -> hasColonizer(c.world()) || settledBeyondEarth(c.world())),
-            auto("wait-colonizer", "Wait for your colonizer",
-                "<p>Its card in the colony list counts the days down. Try <b>16×</b> to speed things up;"
-                + " an event says when it's ready.</p>",
-                List.of(T_X16), null,
-                c -> colonizerBuilt(c.world()) || settledBeyondEarth(c.world())),
-            auto("dispatch", "Send it to Mars",
-                "<p>Select your colonizer in the colony list and click <b>Dispatch...</b>, then choose"
-                + " <b>Mars (unsettled)</b> and pack FOOD 40, WATER 30, METAL 20 and COMPONENTS 10:"
-                + " whatever it carries becomes the new colony's first stock, and its METAL and"
-                + " COMPONENTS pay for its first buildings.</p>"
-                + "<p>Fuel for the trip comes from Earth Hub's hydrogen when the ship leaves.</p>",
-                List.of(T_DISPATCH), "Select your colonizer in the colony list.",
-                c -> colonizerHeadingOut(c.world()) || orbiting(c.world()) || settledBeyondEarth(c.world())),
-            auto("fast-forward", "Speed things up",
-                "<p>Loading takes a few days and the flight several weeks. Try <b>16×</b> while you wait.</p>",
-                List.of(T_X16), null,
-                c -> orbiting(c.world()) || settledBeyondEarth(c.world())),
-            auto("found-colony", "Found the colony",
-                "<p>Your colonizer is waiting in orbit. Select it, click <b>Found colony…</b>, then click"
-                + " a spot on the planet's surface and press OK.</p>",
-                List.of(T_FOUND_COLONY, T_SPHERE), "Select your colonizer, or open Mars's body view.",
-                c -> settledBeyondEarth(c.world())),
             manual("goals", "Goals",
-                "<p>Your first colony just completed a goal and earned a reward. <b>Goals</b> in the top"
-                + " bar lists the rest. None of them end the game.</p>",
+                "<p><b>Goals</b> in the top bar lists other things to aim for, each with a reward. None of them"
+                + " end the game.</p>",
                 List.of(T_GOALS)),
             manual("finish", "You're ready",
-                "<p>That's the core loop: build, ship, settle, and keep every colony supplied. Build a"
-                + " FARM on your new colony so it can feed itself.</p>"
+                "<p>Follow the card on the left: smelt metal, build a factory, grow to 200 people, then raise your"
+                + " spaceport a stage at a time and press Launch.</p>"
                 + "<p>Press <b>Keep playing</b> to carry on with this game (random events switch on and"
                 + " you can save), or <b>Main menu</b> to leave.</p>",
                 List.of()));
     }
+
+    /** A step that asks for one building, done once it is ordered and on the ground. */
+    private static TutorialStep build(String id, String title, BuildingType type, String html) {
+        return auto(id, title, html, List.of(T_BUILD + type), "Open the Colony tab above first.",
+            c -> hasBuilding(c.world(), type));
+    }
+
+    private static boolean reached(World w, Road.Chapter chapter) { return w.chapter.compareTo(chapter) >= 0; }
 
     private static TutorialStep manual(String id, String title, String html, List<String> targets) {
         return new TutorialStep(id, title, html, targets, null, null);
@@ -127,32 +124,5 @@ public final class TutorialScript {
     private static boolean hasBuilding(World w, BuildingType type) {
         Site hub = w.findSite(HUB);
         return hub != null && hub.buildings.stream().anyMatch(b -> b.type == type);
-    }
-
-    private static boolean hasColonizer(World w) {
-        return w.ships.stream().anyMatch(s -> s.shipClass == ShipClass.COLONIZER);
-    }
-
-    /** A colonizer exists and isn't still being built (or has already flown). */
-    private static boolean colonizerBuilt(World w) {
-        return w.ships.stream().anyMatch(s -> s.shipClass == ShipClass.COLONIZER && s.state != ShipState.BUILDING);
-    }
-
-    /** A colonizer loading for, or flying to, a body with no site. */
-    private static boolean colonizerHeadingOut(World w) {
-        for (Ship s : w.ships) {
-            if (s.shipClass != ShipClass.COLONIZER || s.transit == null) continue;
-            if (s.transit.destBodyId() != null
-                && (s.state == ShipState.LOADING || s.state == ShipState.IN_TRANSIT)) return true;
-        }
-        return false;
-    }
-
-    private static boolean orbiting(World w) {
-        return w.ships.stream().anyMatch(s -> s.orbitingBodyId != null);
-    }
-
-    private static boolean settledBeyondEarth(World w) {
-        return w.bodies.stream().anyMatch(b -> !b.id.equals("earth") && !b.sites.isEmpty());
     }
 }

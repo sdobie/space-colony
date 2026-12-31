@@ -102,7 +102,7 @@ public class SpaceColonyFrame extends JFrame {
 
         add(topBar, BorderLayout.NORTH);
         ColonyListPanel colonyList = new ColonyListPanel(engine);
-        colonyList.setPreferredSize(new Dimension(220, 0));
+        colonyList.setPreferredSize(new Dimension(ColonyListPanel.WIDTH, 0));
         add(colonyList, BorderLayout.WEST);
         this.mainView = new MainViewPanel(engine);
         mainView.colonyView().setDetail(hooks.options().get().colonyDetail());

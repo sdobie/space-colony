@@ -67,12 +67,24 @@ public class ColonyListPanel extends JPanel {
 
     private final Engine engine;
     private final JPanel list = new JPanel();
+    private final RoadCard road;
     private final Map<String, BufferedImage> planetIcons = new HashMap<>();
     private final float[][] stars;
     private List<Object> shownKeys = List.of();
 
+    /** As wide as the column whatever is in it, so nothing is cut off at the side. */
+    private static final class Column extends JPanel implements javax.swing.Scrollable {
+        Column() { super(new BorderLayout()); }
+        @Override public Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
+        @Override public int getScrollableUnitIncrement(java.awt.Rectangle r, int o, int d) { return 16; }
+        @Override public int getScrollableBlockIncrement(java.awt.Rectangle r, int o, int d) { return Math.max(16, r.height - 16); }
+        @Override public boolean getScrollableTracksViewportWidth() { return true; }
+        @Override public boolean getScrollableTracksViewportHeight() { return false; }
+    }
+
     public ColonyListPanel(Engine engine) {
         this.engine = engine;
+        this.road = new RoadCard(engine);
         setLayout(new BorderLayout());
         setBackground(UiColors.PANEL_BACKGROUND);
         setBorder(BorderFactory.createMatteBorder(0, 0, 0, 1, UiColors.PANEL_BORDER));
@@ -82,7 +94,7 @@ public class ColonyListPanel extends JPanel {
         list.setLayout(new BoxLayout(list, BoxLayout.Y_AXIS));
         list.setOpaque(false);
         // Pin the cards to the top instead of stretching them over the column.
-        JPanel top = new JPanel(new BorderLayout());
+        JPanel top = new Column();
         top.setOpaque(false);
         top.add(list, BorderLayout.NORTH);
         JScrollPane scroll = new JScrollPane(top,
@@ -104,6 +116,8 @@ public class ColonyListPanel extends JPanel {
     }
 
     /** Component name the tutorial highlights (Plan 6 §5.4). */
+    /** How wide the column is. */
+    public static final int WIDTH = 240;
     public static final String TARGET = "colonylist";
 
     /** Component name of the card for a colony or ship, e.g. the tutorial's Earth Hub target. */
@@ -117,6 +131,7 @@ public class ColonyListPanel extends JPanel {
         if (!keys.equals(shownKeys)) {
             shownKeys = keys;
             list.removeAll();
+            list.add(road);
             int colonies = (int) keys.stream().filter(k -> ((Selection) k).kind() == Selection.Kind.SITE).count();
             list.add(new Totals());
             list.add(new Header("Colonies", colonies));
@@ -125,6 +140,7 @@ public class ColonyListPanel extends JPanel {
             for (Object k : keys) if (((Selection) k).kind() == Selection.Kind.SHIP) list.add(new ShipCard((Selection) k));
             list.revalidate();
         }
+        if (road.refresh()) list.revalidate();
         repaint();
     }
 

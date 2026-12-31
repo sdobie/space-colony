@@ -47,7 +47,8 @@ public final class EventPhase {
 
     public static void run(World w) {
         Random rng = DeterministicRng.forStep(w.seed, w.tick, 6L);
-        if (!w.randomEventsEnabled) return;
+        // Nothing goes wrong while the first few buildings are all a colony has (Plan 16).
+        if (!w.randomEventsEnabled || w.chapter == spacecolony.sim.Road.Chapter.FOOTHOLD) return;
         if (rng.nextDouble() < FLARE_RATE && anyIntactPowerPlant(w)) solarFlare(w);
         for (Body b : w.bodies) {
             for (Site s : List.copyOf(b.sites)) {

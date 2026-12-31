@@ -8,11 +8,13 @@ import spacecolony.sim.Building;
 import spacecolony.sim.BuildCost;
 import spacecolony.sim.BuildingType;
 import spacecolony.sim.Construction;
+import spacecolony.sim.GoalState;
 import spacecolony.sim.Event;
 import spacecolony.sim.EventKind;
 import spacecolony.sim.EventSeverity;
 import spacecolony.sim.Fuels;
 import spacecolony.sim.Resource;
+import spacecolony.sim.Road;
 import spacecolony.sim.Route;
 import spacecolony.sim.Ship;
 import spacecolony.sim.ShipClass;
@@ -33,10 +35,12 @@ import spacecolony.sim.commands.CancelConstructionCommand;
 import spacecolony.sim.commands.Command;
 import spacecolony.sim.commands.DemolishBuildingCommand;
 import spacecolony.sim.commands.DispatchShipCommand;
+import spacecolony.sim.commands.LaunchCommand;
 import spacecolony.sim.commands.QueueResearchCommand;
 import spacecolony.sim.commands.RepairBuildingCommand;
 import spacecolony.sim.commands.RetireShipCommand;
 import spacecolony.sim.commands.ResumeRouteCommand;
+import spacecolony.sim.commands.SetPriorityCommand;
 import spacecolony.sim.commands.SetRouteCommand;
 import spacecolony.sim.commands.StopRouteCommand;
 import spacecolony.sim.commands.SetRandomEventsCommand;
@@ -44,6 +48,9 @@ import spacecolony.sim.commands.UpgradeBuildingCommand;
 
 public final class CommandPhase {
     private CommandPhase() {}
+
+    /** People who arrive with a new colony (Plan 16): with nobody there, nothing would run. */
+    public static final int SETTLERS = 20;
 
     public static void drain(World w, Deque<Command> queue) {
         while (!queue.isEmpty()) {
@@ -77,13 +84,15 @@ public final class CommandPhase {
             case SetRouteCommand sr -> applySetRoute(w, sr);
             case StopRouteCommand st -> applyStopRoute(w, st);
             case ResumeRouteCommand rr -> applyResumeRoute(w, rr);
+            case LaunchCommand lc -> applyLaunch(w);
+            case SetPriorityCommand sp -> building(site(w, sp.siteId()), sp.buildingId()).priority = sp.priority();
         }
     }
 
     private static void applyBuildBuilding(World w, BuildBuildingCommand bb) {
         Site s = w.findSite(bb.siteId());
         if (s == null) throw new CommandRejectedException("No such site: " + bb.siteId());
-        String why = Construction.whyNotBuild(s, bb.type());
+        String why = Construction.whyNotBuild(w, s, bb.type());
         if (why != null) throw new CommandRejectedException(why);
         Placement.Spot spot;
         if (bb.hasSpot()) {
@@ -106,7 +115,7 @@ public final class CommandPhase {
     private static void applyUpgrade(World w, UpgradeBuildingCommand c) {
         Site s = site(w, c.siteId());
         Building b = building(s, c.buildingId());
-        String why = Construction.whyNotUpgrade(s, b);
+        String why = Construction.whyNotUpgrade(w, s, b);
         if (why != null) throw new CommandRejectedException(why);
         BuildCost cost = Construction.upgradeCost(b.type, b.level + 1);
         pay(s, cost);
@@ -139,6 +148,18 @@ public final class CommandPhase {
         if (why != null) throw new CommandRejectedException(why);
         refund(s, Construction.demolishRefund(b));
         s.buildings.remove(b);
+    }
+
+    /** The first rocket: burns its fuel, and opens the solar system (Plan 16 §6.4). */
+    private static void applyLaunch(World w) {
+        String why = Road.whyNotLaunch(w);
+        if (why != null) throw new CommandRejectedException(why);
+        Site hub = w.findSite(Road.HUB);
+        Fuels.burn(hub.stockpile, Road.LAUNCH_FUEL);
+        w.goals.bump(GoalState.LAUNCHES);
+        w.emit(new Event(w.tick, EventSeverity.INFO, EventKind.LAUNCH,
+            "Liftoff! " + hub.name + "'s first rocket carries a satellite to orbit", hub.bodyId, hub.id, null));
+        RoadPhase.finish(w, hub);
     }
 
     private static Site site(World w, String siteId) {
@@ -245,7 +266,9 @@ public final class CommandPhase {
         if (w.findSite(bsc.siteId()) != null)
             throw new CommandRejectedException("Site id taken: " + bsc.siteId());
         Site s = new Site(bsc.siteId(), bsc.name(), bsc.bodyId(), bsc.lat(), bsc.lon(), 100);
+        s.population = SETTLERS;
         Placement.place(w, s, BuildingType.HABITAT);
+        Placement.place(w, s, BuildingType.LANDING_PAD);
         body.sites.add(s);
         w.survey(body.id, bsc.name());
         // The colonizer's cargo becomes the new colony's starting stock.

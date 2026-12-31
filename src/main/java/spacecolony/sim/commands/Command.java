@@ -5,4 +5,5 @@ public sealed interface Command
             DispatchShipCommand, RetireShipCommand, QueueResearchCommand,
             SetRandomEventsCommand, UpgradeBuildingCommand, RepairBuildingCommand,
             CancelConstructionCommand, DemolishBuildingCommand,
-            SetRouteCommand, StopRouteCommand, ResumeRouteCommand {}
+            SetRouteCommand, StopRouteCommand, ResumeRouteCommand,
+            LaunchCommand, SetPriorityCommand {}

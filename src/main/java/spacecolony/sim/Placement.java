@@ -16,6 +16,12 @@ public final class Placement {
     /** How far from its walls a mine can dig, in tiles. */
     public static final int MINE_REACH = 3;
 
+    /** How far a farm feels a river, in tiles, and how much more it grows there. */
+    public static final int FARM_REACH = 5;
+    public static final double RIVERSIDE = 1.25;
+    /** A mine gives this much of the ground's yield with one ore tile in reach, more with each, up to the most. */
+    private static final double MINE_LEAST = .8, MINE_EACH = .02, MINE_MOST = 1.4;
+
     /** A corner tile and a number of quarter turns. */
     public record Spot(int x, int z, int turn) {}
 
@@ -34,13 +40,71 @@ public final class Placement {
             if (overlaps(b, x, z, f.w(), f.d())) return article(BuildingCatalog.displayName(b.type)) + " is in the way";
         for (int i = x; i < x + f.w(); i++) for (int k = z; k < z + f.d(); k++)
             if (ColonyMap.inSquare(i, k)) return "The depot is in the way";
-        for (int i = x; i < x + f.w(); i++) for (int k = z; k < z + f.d(); k++)
+        if (t == BuildingType.WATER_PUMP) {
+            if (!land.hasWater()) return "There's no open water here to pump";
+            for (int i = x; i < x + f.w(); i++) for (int k = z; k < z + f.d(); k++)
+                if (atFront(f, x, z, turn, i, k) && !land.water(i, k)) return "A pump needs its front in water";
+        }
+        int level = -1;
+        for (int i = x; i < x + f.w(); i++) for (int k = z; k < z + f.d(); k++) {
+            if (t == BuildingType.WATER_PUMP && atFront(f, x, z, turn, i, k)) continue;
             if (land.water(i, k)) return "Too wet to build on";
-        for (int i = x; i < x + f.w(); i++) for (int k = z; k < z + f.d(); k++)
-            if (land.height(i, k) != land.height(x, z)) return "The ground isn't level";
+            if (level < 0) level = land.height(i, k);
+            else if (land.height(i, k) != level) return "The ground isn't level";
+        }
         if (t == BuildingType.MINE && !land.oreWithin(x, z, f.w(), f.d(), MINE_REACH))
             return "A mine needs ore within " + MINE_REACH + " tiles";
         return null;
+    }
+
+    /** Whether tile (i, k) is in the front row, the door's side, of a plot turned {@code turn}. */
+    private static boolean atFront(Footprint f, int x, int z, int turn, int i, int k) {
+        return switch (turn & 3) {
+            case 0 -> k == z + f.d() - 1;
+            case 1 -> i == x;
+            case 2 -> k == z;
+            default -> i == x + f.w() - 1;
+        };
+    }
+
+    /** Height, in tiles, of the floor of a {@code t} at (x, z): its dry ground. */
+    public static float floor(ColonyMap land, BuildingType t, int x, int z, int turn) {
+        if (t != BuildingType.WATER_PUMP) return land.y(Math.clamp(x, 0, ColonyMap.SIZE - 1), Math.clamp(z, 0, ColonyMap.SIZE - 1));
+        Footprint f = Footprint.of(t, turn);
+        float y = 0;
+        for (int i = x; i < x + f.w(); i++) for (int k = z; k < z + f.d(); k++) y = Math.max(y, land.y(i, k));
+        return y;
+    }
+
+    /**
+     * How well the ground here suits a {@code t}, 1 being ordinary (Plan 16 §4): a mine gives more
+     * with more ore in reach, a farm by the water grows more. Everything else is 1.
+     */
+    public static double groundFactor(ColonyMap land, BuildingType t, int x, int z, int turn) {
+        Footprint f = Footprint.of(t, turn);
+        return switch (t) {
+            case MINE -> Math.min(MINE_MOST, MINE_LEAST + MINE_EACH * land.oreCount(x, z, f.w(), f.d(), MINE_REACH));
+            case FARM -> land.waterWithin(x, z, f.w(), f.d(), FARM_REACH) ? RIVERSIDE : 1.0;
+            default -> 1.0;
+        };
+    }
+
+    /** As above for a standing building; 1 for one with no position. */
+    public static double groundFactor(World w, Site s, Building b) {
+        if (!b.isPlaced() || b.type != BuildingType.MINE && b.type != BuildingType.FARM) return 1.0;
+        return groundFactor(land(w, s), b.type, b.x, b.z, b.turn);
+    }
+
+    /** What the ground at a legal spot does for a {@code t}, in words, or null when nothing special. */
+    public static String groundWords(ColonyMap land, BuildingType t, int x, int z, int turn) {
+        double g = groundFactor(land, t, x, z, turn);
+        String change = String.format("%+.0f%%", (g - 1) * 100);
+        Footprint f = Footprint.of(t, turn);
+        return switch (t) {
+            case MINE -> land.oreCount(x, z, f.w(), f.d(), MINE_REACH) + " ore tiles in reach: " + change;
+            case FARM -> g > 1 ? "By the water: " + change + " food" : "Farms near water grow more";
+            default -> null;
+        };
     }
 
     /** Whether {@code b} stands on any tile of this plot. */
@@ -67,8 +131,11 @@ public final class Placement {
                 double score = Math.hypot(dx, dz);
                 // Doors look towards the depot's side of the map: +z, -x, -z, +x by turn.
                 double away = switch (turn) { case 0 -> dz; case 1 -> -dx; case 2 -> -dz; default -> dx; };
-                score += Math.max(0, away) * .5;
+                // A pump's door is at its back, with its front in the river.
+                score += Math.max(0, t == BuildingType.WATER_PUMP ? -away : away) * .5;
                 if (t != BuildingType.MINE && land.oreWithin(x, z, f.w(), f.d(), MINE_REACH)) score += 6;
+                // Better ground is worth a walk.
+                if (t == BuildingType.MINE || t == BuildingType.FARM) score -= 20 * (groundFactor(land, t, x, z, turn) - 1);
                 spots.add(new Spot(x, z, turn));
                 scores.add(score);
             }

@@ -106,7 +106,8 @@ public final class TutorialController implements CoachPanel.Listener {
         Rectangle c = center.isShowing()
             ? SwingUtilities.convertRectangle(center.getParent(), center.getBounds(), layers)
             : new Rectangle(0, 0, layers.getWidth(), layers.getHeight());
-        card.setBounds(c.x + 16, Math.max(8, c.y + c.height - center.controlsHeight() - h - 16), CoachPanel.WIDTH, h);
+        // Top right, clear of the build bar and of the river bank and depot the first steps are about.
+        card.setBounds(c.x + c.width - CoachPanel.WIDTH - 16, Math.max(8, c.y + 48), CoachPanel.WIDTH, h);
         card.revalidate();
         layers.repaint();
     }
