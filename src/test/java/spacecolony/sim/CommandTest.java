@@ -2,13 +2,12 @@ package spacecolony.sim;
 
 import org.junit.jupiter.api.Test;
 import spacecolony.sim.commands.*;
-import spacecolony.world.WorldGenerator;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CommandTest {
     @Test
     void buildBuildingCommand_addsBuildingToSite() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Site earth = w.findSite("site-earth-hub");
         int before = earth.buildings.size();
         Simulator sim = new Simulator();
@@ -21,7 +20,7 @@ class CommandTest {
 
     @Test
     void buildBuildingCommand_unknownSite_emitsRejectionEvent() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Simulator sim = new Simulator();
         sim.enqueue(new BuildBuildingCommand("nonexistent", BuildingType.MINE));
         sim.advance(w);
@@ -31,7 +30,7 @@ class CommandTest {
 
     @Test
     void buildShipCommand_createsIdleShip() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Simulator sim = new Simulator();
         sim.enqueue(new BuildShipCommand("ship-1", "Hauler 1", ShipClass.HAULER, "site-earth-hub"));
         sim.advance(w);
@@ -44,7 +43,7 @@ class CommandTest {
 
     @Test
     void retireShipCommand_removesShip() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         w.ships.add(new Ship("doomed", "Doomed", ShipClass.HAULER, "site-earth-hub"));
         Simulator sim = new Simulator();
         sim.enqueue(new RetireShipCommand("doomed"));
@@ -54,7 +53,7 @@ class CommandTest {
 
     @Test
     void retireShipCommand_returnsTankFuelToDock() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Site hub = w.findSite("site-earth-hub");
         Ship s = new Ship("tanker", "Tanker", ShipClass.HAULER, "site-earth-hub");
         s.setTank(Resource.HYDROGEN, 30.0);
@@ -70,7 +69,7 @@ class CommandTest {
 
     @Test
     void retireShipCommand_whileLoading_returnsCargoToDock() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Site hub = w.findSite("site-earth-hub");
         Ship s = new Ship("loader", "Loader", ShipClass.HAULER, "site-earth-hub");
         s.state = ShipState.LOADING;
@@ -89,7 +88,7 @@ class CommandTest {
 
     @Test
     void retireShipCommand_whileUnloading_returnsCargoToDestination() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Site hub = w.findSite("site-earth-hub");
         Ship s = new Ship("unloader", "Unloader", ShipClass.HAULER, "site-earth-hub");
         s.state = ShipState.UNLOADING;
@@ -107,7 +106,7 @@ class CommandTest {
 
     @Test
     void queueResearchCommand_setsActiveTech() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Simulator sim = new Simulator();
         sim.enqueue(new QueueResearchCommand("basic-mining"));
         sim.advance(w);
@@ -116,7 +115,7 @@ class CommandTest {
 
     @Test
     void buildSiteCommand_addsSiteAndConsumesColonizer() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         // Place a colonizer at the Earth hub.
         Ship col = new Ship("col-1", "Pioneer", ShipClass.COLONIZER, "site-earth-hub");
         w.ships.add(col);
@@ -131,7 +130,7 @@ class CommandTest {
 
     @Test
     void buildSiteCommand_duplicateSiteId_isRejected() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Ship col = new Ship("col-1", "Pioneer", ShipClass.COLONIZER, "site-earth-hub");
         w.ships.add(col);
         Simulator sim = new Simulator();
@@ -144,7 +143,7 @@ class CommandTest {
 
     @Test
     void dispatchShipCommand_unknownDest_isRejected() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Ship h = new Ship("h-1", "H1", ShipClass.HAULER, "site-earth-hub");
         h.setTank(Resource.HYDROGEN, 1000.0);
         w.ships.add(h);
@@ -158,7 +157,7 @@ class CommandTest {
 
     @Test
     void queueResearch_missingPrereq_isRejected() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Simulator sim = new Simulator();
         sim.enqueue(new QueueResearchCommand("fusion-drives"));
         sim.advance(w);
@@ -169,7 +168,7 @@ class CommandTest {
 
     @Test
     void queueResearch_prereqMet_isAccepted() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         w.tech.researched.add("ion-drives");
         Simulator sim = new Simulator();
         sim.enqueue(new QueueResearchCommand("fusion-drives"));

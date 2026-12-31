@@ -17,7 +17,7 @@ public final class BuildingCatalog {
     public static final double POWER_DRAW = 2.0;
     /** Power plant output per level at 1 AU; falls with distance² from the sun. */
     public static final double POWER_PLANT_OUTPUT = 10.0;
-    public static final double MINE_ORE = 2.0;
+    public static final double MINE_ORE = 3.0;
     public static final double MINE_SILICATE = 1.0;
     /** Ice dug where the ground holds it (richest on icy bodies); refineries turn it into water. */
     public static final double MINE_ICE = 2.0;
@@ -43,6 +43,8 @@ public final class BuildingCatalog {
     public static final double FACTORY_METAL = 0.5;
     public static final double FACTORY_SILICATE = 0.5;
     public static final double FACTORY_COMPONENTS = 0.5;
+    /** METAL a factory leaves in store, so there is always enough to repair what makes more (Plan 16). */
+    public static final double FACTORY_LEAVES_METAL = 10.0;
     /** Fuel plant: biomass in, synfuel out, per level per day; runs after the farms (Plan 10). */
     public static final double FUEL_PLANT_BIOMASS = 1.0;
     public static final double FUEL_PLANT_SYNFUEL = 2.0;
@@ -52,6 +54,11 @@ public final class BuildingCatalog {
     public static final double ELECTROLYZER_ICE = 2.0;
     public static final double ELECTROLYZER_HYDROGEN = 1.0;
     public static final double ELECTROLYZER_POWER_DRAW = 2 * POWER_DRAW;
+
+    /** Days of WATER electrolysis leaves for people and farms when it splits river water (Plan 16). */
+    public static final double WATER_RESERVE_DAYS = 20.0;
+    /** Water pump (Plan 16): one serves about 150 people and two farms. */
+    public static final double PUMP_WATER = 1.5;
 
     private static final Map<BuildingType, BuildingSpec> SPECS = new EnumMap<>(BuildingType.class);
 
@@ -97,7 +104,7 @@ public final class BuildingCatalog {
         // Level 1 needs no COMPONENTS, so a colony that has spent them all can still make more;
         // upgrades scale the old cost and still take COMPONENTS.
         add(BuildingType.FACTORY, "Factory",
-            "Assembles components from metal and silicate. Components pay for new buildings and"
+            "Assembles components from metal and silicate, leaving 10 metal in store for repairs. Components pay for new buildings and"
                 + " upgrades. It needs only metal to build, so a colony that has spent its components"
                 + " can still make more.",
             POWER_DRAW, List.of(
@@ -113,8 +120,8 @@ public final class BuildingCatalog {
                 new Rate(Resource.SYNFUEL, FUEL_PLANT_SYNFUEL, Kind.OUTPUT)),
             BuildCost.of(20, 10, 4));
         add(BuildingType.ELECTROLYZER, "Electrolysis plant",
-            "Splits ice into hydrogen fuel. Power-hungry. Runs after refineries, so your colony drinks"
-                + " before it fuels ships.",
+            "Splits ice into hydrogen fuel, or what the pumps bring up once there's no ice. Power-hungry."
+                + " Runs last, and leaves 20 days of water for people and farms.",
             ELECTROLYZER_POWER_DRAW, List.of(
                 new Rate(Resource.ICE, ELECTROLYZER_ICE, Kind.INPUT),
                 new Rate(Resource.HYDROGEN, ELECTROLYZER_HYDROGEN, Kind.OUTPUT)),
@@ -124,10 +131,19 @@ public final class BuildingCatalog {
                 + " demand outruns it, farms, mines, refineries and factories slow down.",
             0.0, List.of(),
             BuildCost.of(20, 10, 4));
-        add(BuildingType.SHIPYARD, "Shipyard",
-            "Lets this colony build ships.",
+        add(BuildingType.SPACEPORT, "Spaceport",
+            "Launches rockets and builds ships. It goes up in three stages: the pad, the gantry and"
+                + " tower, then fuel and hangar. More levels after that build ships faster.",
             POWER_DRAW, List.of(),
-            BuildCost.of(50, 20, 10));
+            Construction.SPACEPORT_STAGES.get(0));
+        add(BuildingType.WATER_PUMP, "Water pump",
+            "Draws water from a river or lake. Its front must stand in the water.",
+            POWER_DRAW, List.of(new Rate(Resource.WATER, PUMP_WATER, Kind.OUTPUT)),
+            BuildCost.of(10, 3, 2));
+        add(BuildingType.LANDING_PAD, "Landing pad",
+            "Where ships come down until there's a spaceport. Every new colony arrives with one.",
+            0.0, List.of(),
+            BuildCost.of(10, 0, 2));
         add(BuildingType.RESEARCH_LAB, "Research lab",
             "Produces research points for the active tech.",
             POWER_DRAW, List.of(),
@@ -142,6 +158,12 @@ public final class BuildingCatalog {
     private static void add(BuildingType t, String name, String summary, double draw, List<Rate> rates,
                             BuildCost cost, BuildCost upgradeBase) {
         SPECS.put(t, new BuildingSpec(t, name, summary, draw, rates, cost, upgradeBase));
+    }
+
+    /** Energy a level-{@code level} {@code t} draws a day; a spaceport draws none until it can launch. */
+    public static double powerDraw(BuildingType t, int level) {
+        int levels = t == BuildingType.SPACEPORT ? Math.max(0, level - Construction.SPACEPORT_READY + 1) : level;
+        return get(t).powerDrawPerLevel() * levels;
     }
 
     public static BuildingSpec get(BuildingType t) { return SPECS.get(t); }

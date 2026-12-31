@@ -20,7 +20,7 @@ import spacecolony.sim.Site;
 import spacecolony.sim.World;
 import spacecolony.sim.commands.BuildShipCommand;
 
-/** Orders a ship at a colony's shipyard; shows each class's cost and days (Plan 10 §6). */
+/** Orders a ship at a colony's spaceport; shows each class's cost and days (Plan 10 §6). */
 public class BuildShipDialog {
     public static void show(Component parent, Engine engine, String shipyardSiteId) {
         World w = engine.world();
@@ -76,16 +76,16 @@ public class BuildShipDialog {
             (ShipClass) combo.getSelectedItem(), shipyardSiteId));
     }
 
-    /** "HAULER · 30 METAL, 10 COMPONENTS · 20 days", the days at this colony's free (or best) shipyard. */
+    /** "HAULER · 30 METAL, 10 COMPONENTS · 20 days", the days at this colony's free (or best) spaceport. */
     public static String classLabel(World w, Site s, ShipClass c) {
         return c.name() + " · " + spacecolony.sim.BuildCost.describe(c.cost().resources())
             + " · " + days(ShipYards.days(c, yardLevel(w, s)));
     }
 
-    /** "Built by Shipyard L1, ready in 20 days". */
+    /** "Built by Spaceport L3, ready in 20 days". */
     public static String statusLine(World w, Site s, ShipClass c) {
         int level = yardLevel(w, s);
-        return "Built by Shipyard L" + level + ", ready in " + days(ShipYards.days(c, level));
+        return "Built by Spaceport L" + level + ", ready in " + days(ShipYards.days(c, level));
     }
 
     private static int yardLevel(World w, Site s) {
@@ -93,7 +93,7 @@ public class BuildShipDialog {
         if (yard != null) return yard.level;
         int best = 1;
         for (Building b : s.buildings)
-            if (b.type == spacecolony.sim.BuildingType.SHIPYARD && b.isOperational()) best = Math.max(best, b.level);
+            if (b.type == spacecolony.sim.BuildingType.SPACEPORT && b.isOperational()) best = Math.max(best, b.level);
         return best;
     }
 

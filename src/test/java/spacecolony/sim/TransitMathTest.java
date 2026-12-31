@@ -3,13 +3,12 @@ package spacecolony.sim;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import spacecolony.sim.commands.DispatchShipCommand;
-import spacecolony.world.WorldGenerator;
 import static org.junit.jupiter.api.Assertions.*;
 
 class TransitMathTest {
 
     private static World worldWithHaulerAtEarth() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Ship s = new Ship("ship-h1", "H1", ShipClass.HAULER, "site-earth-hub");
         s.setTank(Resource.HYDROGEN, 1_000_000.0);
         w.ships.add(s);

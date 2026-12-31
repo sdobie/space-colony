@@ -14,7 +14,7 @@ import spacecolony.sim.Ship;
 import spacecolony.sim.ShipClass;
 import spacecolony.sim.World;
 import spacecolony.testutil.Edt;
-import spacecolony.world.WorldGenerator;
+import spacecolony.sim.Worlds;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Plan 9 §4 and §5: what the detail panel and body view show for surveyed and unsurveyed bodies. */
@@ -33,7 +33,7 @@ class SurveyPanelsTest {
 
     @Test void surveyedBody_listsResourcesBestFirst_unsurveyedSaysUnknown() throws Exception {
         Edt.run(() -> {
-            Engine engine = new Engine(WorldGenerator.generate(42L));
+            Engine engine = new Engine(Worlds.established(42L));
             DetailPanel p = new DetailPanel(engine);
             p.setSize(330, 800);
             engine.setSelection(Selection.body("earth"));
@@ -54,19 +54,19 @@ class SurveyPanelsTest {
 
     @Test void colony_showsItsGround() throws Exception {
         Edt.run(() -> {
-            Engine engine = new Engine(WorldGenerator.generate(42L));
+            Engine engine = new Engine(Worlds.established(42L));
             DetailPanel p = new DetailPanel(engine);
             p.setSize(330, 900);
             engine.setSelection(Selection.site("site-earth-hub"));
             String text = PanelSmokeTest.allText(p);
-            assertTrue(text.contains("Ground: ORE .19 · SIL "), text);
+            assertTrue(text.contains("Ground: ORE .53 · SIL "), text);
             assertFalse(text.contains("FUE "), text);
         });
     }
 
     @Test void explorer_showsItsTank_andCanBeDispatchedFromOrbit() throws Exception {
         Edt.run(() -> {
-            World w = WorldGenerator.generate(1L);
+            World w = Worlds.established(1L);
             Ship x = new Ship("x1", "Scout-1", ShipClass.EXPLORER, null);
             x.orbitingBodyId = "mars";
             x.setTank(Resource.HYDROGEN, 64);
@@ -94,7 +94,7 @@ class SurveyPanelsTest {
 
     @Test void bodyView_pickerDisabledUntilSurveyed_thenOverlayAndReadout() throws Exception {
         Edt.run(() -> {
-            Engine engine = new Engine(WorldGenerator.generate(42L));
+            Engine engine = new Engine(Worlds.established(42L));
             BodyViewPanel view = new BodyViewPanel(engine);
             view.setSize(700, 700);
             view.doLayout();

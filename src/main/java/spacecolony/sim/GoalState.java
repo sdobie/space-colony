@@ -15,6 +15,10 @@ public class GoalState {
     public static final String BUILDINGS = "buildings";
     public static final String UPGRADES = "upgrades";
     public static final String SHIPS_BUILT = "shipsBuilt";
+    /** Launched the first rocket (Plan 16). */
+    public static final String LAUNCHES = "launches";
+    /** Techs researched (Plan 16; older games got some for free). */
+    public static final String TECHS = "techs";
     public static final String DELIVERIES = "deliveries";
     public static final String ROUTE_TRIPS = "routeTrips";
 

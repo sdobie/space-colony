@@ -11,32 +11,33 @@ import spacecolony.engine.Engine;
 import spacecolony.engine.EngineEvent.ViewChanged.View;
 import spacecolony.engine.Selection;
 import spacecolony.engine.Speed;
-import spacecolony.sim.Building;
 import spacecolony.sim.BuildingType;
-import spacecolony.sim.EventKind;
 import spacecolony.sim.Placement;
-import spacecolony.sim.Resource;
+import spacecolony.sim.Road;
 import spacecolony.sim.Site;
 import spacecolony.sim.World;
+import spacecolony.sim.commands.Command;
+import spacecolony.sim.commands.LaunchCommand;
 import spacecolony.ui.SpaceColonyFrame;
 import spacecolony.ui.colony.BuildBar;
 import spacecolony.ui.colony.ColonyViewFilm;
+import spacecolony.sim.Worlds;
 import spacecolony.world.WorldGenerator;
 
 /**
- * Plan 15 screenshots, a short film's frames and a frame-time report, from the real game window.
+ * Screenshots of the road to space (Plans 15 and 16), a short film's frames and a frame-time report, from the real game window.
  * Run via {@code ./gradlew colonyShot}; pictures land in build/playtest/colony.
  */
 public class ColonyViewDriver {
+    private static final long SEED = 4242;
     private static File dir = new File("build/playtest/colony");
 
     public static void main(String[] args) throws Exception {
         if (args.length > 0) dir = new File(args[0]);
         dir.mkdirs();
-        World w = WorldGenerator.generate(4242);
+        World w = WorldGenerator.generate(SEED);
         w.randomEventsEnabled = false;
-        Site hub = w.findSite("site-earth-hub");
-        for (Resource r : new Resource[] {Resource.METAL, Resource.COMPONENTS, Resource.ORE}) hub.stockpile.put(r, 600.0);
+        Site hub = w.findSite(Road.HUB);
         Engine[] engine = new Engine[1];
         SpaceColonyFrame[] frame = new SpaceColonyFrame[1];
         SwingUtilities.invokeAndWait(() -> {
@@ -45,57 +46,73 @@ public class ColonyViewDriver {
             engine[0].setSelection(Selection.site(hub.id));
             frame[0].setVisible(true);
         });
-        Thread.sleep(2500);
+        Thread.sleep(1500);
         shot(frame[0], "1-new-game");
-
-        SwingUtilities.invokeAndWait(() -> { for (int i = 0; i < 3; i++) engine[0].tick(); hover(frame[0], BuildingType.REFINERY, MouseEvent.MOUSE_ENTERED); });
+        SwingUtilities.invokeAndWait(() -> hover(frame[0], BuildingType.WATER_PUMP, MouseEvent.MOUSE_ENTERED));
         Thread.sleep(400);
         shot(frame[0], "2-forecast");
-        SwingUtilities.invokeAndWait(() -> hover(frame[0], BuildingType.REFINERY, MouseEvent.MOUSE_EXITED));
-
-        SwingUtilities.invokeAndWait(() -> ColonyViewFilm.ghost(frame[0].centerView().colonyView(), BuildingType.RESEARCH_LAB));
-        Thread.sleep(700);
-        shot(frame[0], "3-placing");
-        SwingUtilities.invokeAndWait(() -> ColonyViewFilm.ghost(frame[0].centerView().colonyView(), null));
-
-        // A grown town: one of everything, some upgraded, one going up, one damaged.
         SwingUtilities.invokeAndWait(() -> {
-            for (BuildingType t : BuildingType.values())
-                if (hub.buildings.stream().noneMatch(b -> b.type == t)) Placement.place(w, hub, t);
-            Placement.place(w, hub, BuildingType.HABITAT).level = 3;
-            Placement.place(w, hub, BuildingType.HABITAT).level = 5;
-            Placement.place(w, hub, BuildingType.FARM).level = 4;
-            Placement.place(w, hub, BuildingType.RESEARCH_LAB).damage(EventKind.METEOR_STRIKE, 1);
-            Building rising = Placement.place(w, hub, BuildingType.FACTORY);
-            rising.level = 0;
-            rising.daysLeft = 3;
-            for (Building b : hub.buildings) if (b.type == BuildingType.POWER_PLANT) b.level = 5;
-            hub.population = 300;
-            engine[0].tick();
-            engine[0].setSpeed(Speed.X1);
-            engine[0].selectBuilding(hub.buildings.stream().filter(b -> b.level == 3).findFirst().orElseThrow().id);
+            hover(frame[0], BuildingType.WATER_PUMP, MouseEvent.MOUSE_EXITED);
+            engine[0].setView(View.SYSTEM_MAP);
         });
-        Thread.sleep(2600);
-        SwingUtilities.invokeAndWait(() -> engine[0].setSpeed(Speed.PAUSED));
-        shot(frame[0], "4-town");
+        Thread.sleep(300);
+        shot(frame[0], "3-solar-system-closed");
+        SwingUtilities.invokeAndWait(() -> engine[0].setView(View.COLONY_VIEW));
+
+        // The play-tester plays on, a day at a time, until the rocket could go.
+        SwingUtilities.invokeAndWait(() -> play(engine[0], () -> w.chapter == Road.Chapter.STANDING && hub.buildings.size() >= 9));
+        run(engine[0], 2600);
+        shot(frame[0], "4-chapter-two");
+        SwingUtilities.invokeAndWait(() -> play(engine[0], () -> Road.whyNotLaunch(w) == null));
+        SwingUtilities.invokeAndWait(() -> engine[0].selectBuilding(
+            hub.buildings.stream().filter(b -> b.type == BuildingType.SPACEPORT).findFirst().orElseThrow().id));
+        run(engine[0], 2900);
+        shot(frame[0], "5-ready-to-launch");
         System.out.printf("frame time in the window (%d x %d drawn): %.1f ms%n", frame[0].centerView().colonyView().getWidth() * 2,
             frame[0].centerView().colonyView().getHeight() * 2, frame[0].centerView().colonyView().frameMs());
+        SwingUtilities.invokeAndWait(() -> { engine[0].enqueue(new LaunchCommand()); engine[0].tick(); });
+        run(engine[0], 5400);
+        shot(frame[0], "6-liftoff");
 
-        World far = WorldGenerator.generate(77);
+        World far = Worlds.established(77);
         Site mars = new Site("site-mars", "Ares", "mars", 0, 0, 100);
         far.findBody("mars").sites.add(mars);
         mars.population = 80;
-        for (BuildingType t : new BuildingType[] {BuildingType.HABITAT, BuildingType.MINE, BuildingType.POWER_PLANT, BuildingType.ELECTROLYZER,
+        for (BuildingType t : new BuildingType[] {BuildingType.LANDING_PAD, BuildingType.HABITAT, BuildingType.MINE, BuildingType.POWER_PLANT, BuildingType.ELECTROLYZER,
             BuildingType.REFINERY}) Placement.place(far, mars, t);
         SwingUtilities.invokeAndWait(() -> { engine[0].reset(far); engine[0].setSelection(Selection.site("site-mars")); });
-        Thread.sleep(1500);
-        shot(frame[0], "5-mars");
+        run(engine[0], 1500);
+        shot(frame[0], "7-mars");
         SwingUtilities.invokeAndWait(() -> { engine[0].setView(View.SYSTEM_MAP); });
         Thread.sleep(300);
-        shot(frame[0], "6-solar-system");
+        shot(frame[0], "8-solar-system");
         SwingUtilities.invokeAndWait(frame[0]::dispose);
-        ColonyViewFilm.shoot(new File(dir, "film"));
+        ColonyViewFilm.shoot(new File(dir, "film"), SEED, ColonyViewDriver::order);
         System.exit(0);
+    }
+
+    /** What a balanced play-tester would order today, or null. */
+    private static Command order(World w) {
+        ContinuousPlayTester.seed = SEED;
+        ContinuousPlayTester.style = ContinuousPlayTester.Style.BALANCED;
+        if (ContinuousPlayTester.rng == null) ContinuousPlayTester.rng = new java.util.Random(SEED);
+        var plan = ContinuousPlayTester.choose(w);
+        return plan == null ? null : plan.cmd();
+    }
+
+    /** Lets the clock run, and with it everything that moves, then pauses it. */
+    private static void run(Engine e, int ms) throws Exception {
+        SwingUtilities.invokeAndWait(() -> e.setSpeed(Speed.X1));
+        Thread.sleep(ms);
+        SwingUtilities.invokeAndWait(() -> e.setSpeed(Speed.PAUSED));
+    }
+
+    private static void play(Engine e, java.util.function.BooleanSupplier until) {
+        for (int i = 0; i < 900 && !until.getAsBoolean(); i++) {
+            Command c = order(e.world());
+            if (c != null) e.enqueue(c);
+            e.tick();
+        }
     }
 
     private static void hover(SpaceColonyFrame f, BuildingType t, int id) {

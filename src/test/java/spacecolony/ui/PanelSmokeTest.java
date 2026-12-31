@@ -10,7 +10,7 @@ import spacecolony.engine.Engine;
 import spacecolony.engine.Selection;
 import spacecolony.save.SaveSlots;
 import spacecolony.testutil.Edt;
-import spacecolony.world.WorldGenerator;
+import spacecolony.sim.Worlds;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PanelSmokeTest {
@@ -20,7 +20,7 @@ class PanelSmokeTest {
         // Null owner: it is only used as the parent component for modal dialogs, which
         // this test never opens. Constructing the menu exercises the action wiring.
         Edt.run(() -> {
-            Engine engine = new Engine(WorldGenerator.generate(1L));
+            Engine engine = new Engine(Worlds.established(1L));
             GameSession session = new GameSession(engine, new SaveSlots(tmp), NO_UI, code -> {});
             FileMenu menu = new FileMenu(null, engine, session);
             assertEquals(1, menu.getMenuCount());
@@ -44,7 +44,7 @@ class PanelSmokeTest {
     @Test
     void fileMenu_tutorialMode_disablesSaving(@TempDir Path tmp) throws Exception {
         Edt.run(() -> {
-            Engine engine = new Engine(WorldGenerator.generate(1L));
+            Engine engine = new Engine(Worlds.established(1L));
             GameSession session = new GameSession(engine, new SaveSlots(tmp), NO_UI, code -> {});
             FileMenu menu = new FileMenu(null, engine, session);
             javax.swing.JMenuItem save = (javax.swing.JMenuItem) menu.getMenu(0).getMenuComponent(1);
@@ -62,7 +62,7 @@ class PanelSmokeTest {
     @Test
     void autosaveTimer_setMinutes() throws Exception {
         Edt.run(() -> {
-            Engine engine = new Engine(WorldGenerator.generate(1L));
+            Engine engine = new Engine(Worlds.established(1L));
             AutosaveTimer t = new AutosaveTimer(new GameSession(engine, new SaveSlots(Path.of("unused")), NO_UI, c -> {}));
             t.setMinutes(5);
             assertTrue(t.running());
@@ -81,7 +81,7 @@ class PanelSmokeTest {
     @Test
     void sphereMiniRenderer_paintsWithoutCrashing() throws Exception {
         Edt.run(() -> {
-            Engine engine = new Engine(WorldGenerator.generate(1L));
+            Engine engine = new Engine(Worlds.established(1L));
             SphereMiniRenderer panel = new SphereMiniRenderer(engine);
             panel.setBody(engine.world().findBody("earth"));
             panel.setSize(200, 200);
@@ -92,7 +92,7 @@ class PanelSmokeTest {
     @Test
     void topBar_paintsWithoutCrashing() throws Exception {
         Edt.run(() -> {
-            Engine engine = new Engine(WorldGenerator.generate(1L));
+            Engine engine = new Engine(Worlds.established(1L));
             TopBar p = new TopBar(engine);
             p.toast("Saved “colony”");
             assertEquals("Saved “colony”", p.statusText());
@@ -104,7 +104,7 @@ class PanelSmokeTest {
     @Test
     void colonyListPanel_paintsWithoutCrashing() throws Exception {
         Edt.run(() -> {
-            Engine engine = new Engine(WorldGenerator.generate(1L));
+            Engine engine = new Engine(Worlds.established(1L));
             ColonyListPanel p = new ColonyListPanel(engine);
             p.setSize(220, 600);
             paintToImage(p, 220, 600);
@@ -114,7 +114,7 @@ class PanelSmokeTest {
     @Test
     void systemMapPanel_paintsWithoutCrashing() throws Exception {
         Edt.run(() -> {
-            Engine engine = new Engine(WorldGenerator.generate(1L));
+            Engine engine = new Engine(Worlds.established(1L));
             SystemMapPanel p = new SystemMapPanel(engine);
             p.setSize(800, 600);
             paintToImage(p, 800, 600);
@@ -124,7 +124,7 @@ class PanelSmokeTest {
     @Test
     void detailPanel_paintsWithoutCrashing() throws Exception {
         Edt.run(() -> {
-            Engine engine = new Engine(WorldGenerator.generate(1L));
+            Engine engine = new Engine(Worlds.established(1L));
             DetailPanel p = new DetailPanel(engine);
             p.setSize(280, 600);
             paintToImage(p, 280, 600);
@@ -138,7 +138,7 @@ class PanelSmokeTest {
     @Test
     void detailPanel_siteShowsCapBreakdownAndNetRates() throws Exception {
         Edt.run(() -> {
-            Engine engine = new Engine(WorldGenerator.generate(1L));
+            Engine engine = new Engine(Worlds.established(1L));
             engine.world().tech.researched.add("colony-mgmt-i");
             engine.tick();
             DetailPanel p = new DetailPanel(engine);
@@ -155,7 +155,7 @@ class PanelSmokeTest {
     @Test
     void detailPanel_everyBuildingTypeAndADisabledOne() throws Exception {
         Edt.run(() -> {
-            Engine engine = new Engine(WorldGenerator.generate(1L));
+            Engine engine = new Engine(Worlds.established(1L));
             var hub = engine.world().findSite("site-earth-hub");
             for (var t : spacecolony.sim.BuildingType.values()) hub.buildings.add(new spacecolony.sim.Building(t, 1));
             hub.buildings.stream().filter(b -> b.type == spacecolony.sim.BuildingType.RESEARCH_LAB)
@@ -169,22 +169,22 @@ class PanelSmokeTest {
             paintToImage(p, 330, 900);
             String text = allText(p);
             assertTrue(text.contains("Research lab L1   damaged: repair 5 METAL, 3 COMPONENTS"), text);
-            assertTrue(text.contains("Refinery L1   46%: short of ICE"), text);
-            assertTrue(text.contains("Electrolysis plant L1   idle: no ICE"), text);
-            assertTrue(text.contains("Furnace L1   idle: no ORE"), text);
+            assertTrue(text.contains("Refinery L1   60%: short of ICE"), text);
+            assertTrue(text.contains("Electrolysis plant L1   60%: short of workers"), text);
+            assertTrue(text.contains("Furnace L1   71%: short of ORE"), text);
         });
     }
 
     @Test
     void detailPanel_constructionUpgradesAndDamage() throws Exception {
         Edt.run(() -> {
-            Engine engine = new Engine(WorldGenerator.generate(1L));
+            Engine engine = new Engine(Worlds.established(1L));
             engine.world().randomEventsEnabled = false;
             var hub = engine.world().findSite("site-earth-hub");
             var farm = hub.addBuilding(new spacecolony.sim.Building(spacecolony.sim.BuildingType.FARM, 0));
             farm.daysLeft = 4;
             hub.buildings.get(2).daysLeft = 3; // the mine, upgrading
-            hub.buildings.get(4).enabled = false; // the shipyard, damaged
+            hub.buildings.get(4).enabled = false; // the spaceport, damaged
             engine.tick();
             DetailPanel p = new DetailPanel(engine);
             engine.setSelection(Selection.site("site-earth-hub"));
@@ -195,7 +195,7 @@ class PanelSmokeTest {
             assertTrue(text.contains("Farm   building, 3 days left"), text);
             assertTrue(text.contains("Mine L1 → L2"), text);
             assertTrue(text.contains("(upgrading, 2 d)"), text);
-            assertTrue(text.contains("Shipyard L1   damaged: repair 13 METAL, 5 COMPONENTS"), text);
+            assertTrue(text.contains("Spaceport L3   damaged: repair"), text);
             javax.swing.JButton more = find(p, javax.swing.JButton.class,
                 b -> (DetailPanel.TARGET_BUILDING_PREFIX + farm.id).equals(b.getName()));
             assertNotNull(more);
@@ -205,7 +205,7 @@ class PanelSmokeTest {
     @Test
     void detailPanel_longBuildingRowsWrapInsideTheColumn() throws Exception {
         Edt.run(() -> {
-            Engine engine = new Engine(WorldGenerator.generate(42L));
+            Engine engine = new Engine(Worlds.established(42L));
             engine.world().randomEventsEnabled = false;
             var hub = engine.world().findSite("site-earth-hub");
             hub.buildings.get(2).daysLeft = 3; // the mine, upgrading: its row is the longest
@@ -239,7 +239,7 @@ class PanelSmokeTest {
     @Test
     void bodyViewPanel_paintsWithoutCrashing() throws Exception {
         Edt.run(() -> {
-            Engine engine = new Engine(WorldGenerator.generate(1L));
+            Engine engine = new Engine(Worlds.established(1L));
             BodyViewPanel p = new BodyViewPanel(engine);
             p.setSize(600, 600);
             paintToImage(p, 600, 600);
@@ -251,7 +251,7 @@ class PanelSmokeTest {
     @Test
     void eventStripPanel_paintsWithoutCrashing() throws Exception {
         Edt.run(() -> {
-            Engine engine = new Engine(WorldGenerator.generate(1L));
+            Engine engine = new Engine(Worlds.established(1L));
             EventStripPanel p = new EventStripPanel(engine);
             p.setSize(800, 110);
             paintToImage(p, 800, 110);
@@ -261,7 +261,7 @@ class PanelSmokeTest {
     @Test
     void eventStrip_filtersBySeverity_andClickSelects() throws Exception {
         Edt.run(() -> {
-            Engine engine = new Engine(WorldGenerator.generate(1L));
+            Engine engine = new Engine(Worlds.established(1L));
             EventStripPanel p = new EventStripPanel(engine);
             engine.world().emit(new spacecolony.sim.Event(1, spacecolony.sim.EventSeverity.WARNING,
                 spacecolony.sim.EventKind.METEOR_STRIKE, "Meteor strike on Mars", "mars", null, null));
@@ -286,15 +286,15 @@ class PanelSmokeTest {
     @Test
     void techAndGoalsModalContents_paintWithoutCrashing() throws Exception {
         Edt.run(() -> {
-            Engine engine = new Engine(WorldGenerator.generate(1L));
+            Engine engine = new Engine(Worlds.established(1L));
             engine.world().tech.researched.add("ion-drives");
             engine.world().tech.researched.add("life-support-i");
             engine.world().tech.activeId = "fusion-drives";
             engine.world().findSite("site-earth-hub").buildings.add(
                 new spacecolony.sim.Building(spacecolony.sim.BuildingType.RESEARCH_LAB, 1));
             JPanel techList = TechModal.buildList(engine, () -> {});
-            assertEquals(spacecolony.sim.TechCatalog.all().size() + 3, techList.getComponentCount(),
-                "one row per tech plus Tier 0-2 headers");
+            assertEquals(spacecolony.sim.TechCatalog.all().size() + 4, techList.getComponentCount(),
+                "one row per tech plus Tier 0-3 headers");
             String text = allText(techList);
             assertTrue(text.contains("Tier 2"), text);
             assertTrue(text.contains("needs Fusion Drives"), text);
@@ -331,7 +331,7 @@ class PanelSmokeTest {
     @Test
     void detailPanel_orbitingColonizer_offersFoundColonyNotDispatch() throws Exception {
         Edt.run(() -> {
-            Engine engine = new Engine(WorldGenerator.generate(1L));
+            Engine engine = new Engine(Worlds.established(1L));
             spacecolony.sim.Ship c = new spacecolony.sim.Ship("c1", "Ark", spacecolony.sim.ShipClass.COLONIZER, null);
             c.orbitingBodyId = "mars";
             engine.world().ships.add(c);
@@ -386,7 +386,7 @@ class PanelSmokeTest {
     @Test
     void selectedBuilding_getsACardWithItsActions() throws Exception {
         Edt.run(() -> {
-            Engine engine = new Engine(WorldGenerator.generate(1L));
+            Engine engine = new Engine(Worlds.established(1L));
             DetailPanel panel = new DetailPanel(engine);
             engine.setSelection(Selection.site("site-earth-hub"));
             assertNull(named(panel, DetailPanel.TARGET_SELECTED));
@@ -411,7 +411,7 @@ class PanelSmokeTest {
         javax.swing.JScrollPane[] scroll = new javax.swing.JScrollPane[1];
         try {
             Edt.run(() -> {
-                Engine engine = new Engine(WorldGenerator.generate(1L));
+                Engine engine = new Engine(Worlds.established(1L));
                 DetailPanel panel = new DetailPanel(engine);
                 frame[0] = new javax.swing.JFrame();
                 frame[0].add(panel);

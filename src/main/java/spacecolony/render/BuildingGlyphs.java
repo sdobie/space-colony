@@ -48,7 +48,9 @@ public final class BuildingGlyphs {
         GLYPHS.put(BuildingType.FURNACE, BuildingGlyphs::furnace);
         GLYPHS.put(BuildingType.FACTORY, BuildingGlyphs::factory);
         GLYPHS.put(BuildingType.POWER_PLANT, BuildingGlyphs::powerPlant);
-        GLYPHS.put(BuildingType.SHIPYARD, BuildingGlyphs::shipyard);
+        GLYPHS.put(BuildingType.SPACEPORT, BuildingGlyphs::spaceport);
+        GLYPHS.put(BuildingType.WATER_PUMP, BuildingGlyphs::waterPump);
+        GLYPHS.put(BuildingType.LANDING_PAD, BuildingGlyphs::landingPad);
         GLYPHS.put(BuildingType.RESEARCH_LAB, BuildingGlyphs::researchLab);
         GLYPHS.put(BuildingType.FUEL_PLANT, BuildingGlyphs::fuelPlant);
         GLYPHS.put(BuildingType.ELECTROLYZER, BuildingGlyphs::electrolyzer);
@@ -66,8 +68,8 @@ public final class BuildingGlyphs {
             if (glyph != null) glyph.draw(h);
             else initial(h, t.name().substring(0, 1));
         });
-        // The shipyard's hull is a real ship sprite, drawn in pixels so its outline stays thin.
-        if (t == BuildingType.SHIPYARD && glyph != null) {
+        // The spaceport's rocket is a real ship sprite, drawn in pixels so its outline stays thin.
+        if (t == BuildingType.SPACEPORT && glyph != null) {
             double s = size / ResourceGlyphs.FRAME;
             ShipSprites.draw(g, ShipClass.HAULER, x + 8 * s, y + 8.6 * s, -Math.PI / 2, 8.4 * s, false);
         }
@@ -255,7 +257,7 @@ public final class BuildingGlyphs {
     }
 
     /** A gantry over a pad; the ship in it is added by {@link #draw} as a real sprite. */
-    private static void shipyard(Graphics2D h) {
+    private static void spaceport(Graphics2D h) {
         ground(h, GROUND);
         h.setStroke(new BasicStroke(1.3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         h.setColor(OUTLINE);
@@ -272,6 +274,34 @@ public final class BuildingGlyphs {
         }
         h.setColor(STEEL);
         h.draw(new Line2D.Double(8, 2.6, 8, 4));
+    }
+
+    /** A tank beside the river with a drop on it. */
+    private static void waterPump(Graphics2D h) {
+        fillOutlined(h, new RoundRectangle2D.Double(1.6, 11.2, 12.8, 3.2, 1.6, 1.6), new Color(70, 150, 205));
+        h.setColor(new Color(255, 255, 255, 150));
+        h.draw(new Line2D.Double(3, 12.8, 6, 12.8));
+        h.draw(new Line2D.Double(9, 13.2, 12, 13.2));
+        fillOutlined(h, new RoundRectangle2D.Double(3.4, 3, 6.6, 8.4, 1.4, 1.4), grad(3, 0, new Color(238, 240, 242), 10, 0, new Color(150, 160, 176)));
+        fillOutlined(h, new Rectangle2D.Double(10, 5, 2.8, 1.5), STEEL);
+        fillOutlined(h, new Rectangle2D.Double(11.4, 5, 1.5, 6.6), STEEL);
+        Path2D drop = new Path2D.Double();
+        drop.moveTo(6.7, 4.4);
+        drop.curveTo(9, 7.2, 8.8, 9.2, 6.7, 9.2);
+        drop.curveTo(4.6, 9.2, 4.4, 7.2, 6.7, 4.4);
+        fillOutlined(h, drop, new Color(80, 170, 230));
+    }
+
+    /** A pad seen from above at a slant, with a ship's shadow of an H. */
+    private static void landingPad(Graphics2D h) {
+        fillOutlined(h, new Ellipse2D.Double(1.6, 4.4, 12.8, 9), GROUND);
+        h.setColor(new Color(236, 140, 60));
+        h.setStroke(new BasicStroke(1f));
+        h.draw(new Ellipse2D.Double(3.2, 5.6, 9.6, 6.6));
+        h.setColor(new Color(240, 242, 245));
+        h.draw(new Line2D.Double(6.4, 7.2, 6.4, 10.6));
+        h.draw(new Line2D.Double(9.6, 7.2, 9.6, 10.6));
+        h.draw(new Line2D.Double(6.4, 8.9, 9.6, 8.9));
     }
 
     /** A flask of bubbling violet liquid. */

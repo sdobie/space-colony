@@ -3,7 +3,6 @@ package spacecolony.sim;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import spacecolony.sim.commands.RetireShipCommand;
-import spacecolony.world.WorldGenerator;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Plan 12 §3.4: cargo handed back from a ship never overfills storage unseen. */
@@ -15,7 +14,7 @@ class ReturnedCargoTest {
     }
 
     @Test void abortedDeparture_keepsWhatDoesntFitAboard() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Site hub = w.findSite("site-earth-hub");
         Site mars = new Site("site-mars-test", "Mars Test", "mars", 0, 0, 100);
         w.findBody("mars").sites.add(mars);
@@ -39,7 +38,7 @@ class ReturnedCargoTest {
     }
 
     @Test void abortedDeparture_withRoom_returnsEverything() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Site hub = w.findSite("site-earth-hub");
         Site mars = new Site("site-mars-test", "Mars Test", "mars", 0, 0, 100);
         w.findBody("mars").sites.add(mars);
@@ -59,7 +58,7 @@ class ReturnedCargoTest {
     }
 
     @Test void retire_reportsWhatWasLost() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Site hub = w.findSite("site-earth-hub");
         hub.stockpile.put(Resource.METAL, 990.0);
         Ship s = new Ship("r", "Old Hauler", ShipClass.HAULER, hub.id);
@@ -77,7 +76,7 @@ class ReturnedCargoTest {
     }
 
     @Test void retire_withRoom_isSilent() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Ship s = new Ship("r", "Old Hauler", ShipClass.HAULER, "site-earth-hub");
         s.cargo.put(Resource.METAL, 25.0);
         w.ships.add(s);

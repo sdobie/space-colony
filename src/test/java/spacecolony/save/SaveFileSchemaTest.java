@@ -14,7 +14,7 @@ import spacecolony.sim.ShipState;
 import spacecolony.sim.Site;
 import spacecolony.sim.Transit;
 import spacecolony.sim.World;
-import spacecolony.world.WorldGenerator;
+import spacecolony.sim.Worlds;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Plan 6 §6.4: schema v2 adds three fields and still reads v1. */
@@ -26,7 +26,7 @@ class SaveFileSchemaTest {
     }
 
     @Test void v2_roundTripsTheNewFields() throws Exception {
-        World w = WorldGenerator.generate(4L);
+        World w = Worlds.established(4L);
         w.randomEventsEnabled = false;
         Ship orbiting = new Ship("c1", "Ark", ShipClass.COLONIZER, null);
         orbiting.orbitingBodyId = "mars";
@@ -73,7 +73,7 @@ class SaveFileSchemaTest {
     }
 
     @Test void v3_roundTripsConstruction() throws Exception {
-        World w = WorldGenerator.generate(4L);
+        World w = Worlds.established(4L);
         Site hub = w.findSite("site-earth-hub");
         Building fresh = hub.addBuilding(new Building(BuildingType.FARM, 0));
         fresh.daysLeft = 2;
@@ -99,7 +99,7 @@ class SaveFileSchemaTest {
 
     /** Plan 9 §3.7: v4 saves surveys and orbit departures. */
     @Test void v4_roundTripsSurveysAndOrbitDepartures() throws Exception {
-        World w = WorldGenerator.generate(4L);
+        World w = Worlds.established(4L);
         w.survey("mars", "Scout-1");
         Ship x = new Ship("x1", "Scout-1", ShipClass.EXPLORER, null);
         x.state = ShipState.IN_TRANSIT;
@@ -120,7 +120,7 @@ class SaveFileSchemaTest {
     }
 
     @Test void v3_loadsWithSettledBodiesSurveyed() throws Exception {
-        World w = WorldGenerator.generate(4L);
+        World w = Worlds.established(4L);
         w.findBody("belt-b").sites.add(new Site("site-b", "B Camp", "belt-b", 0.0, 0.0, 100));
         w.survey("mars", "Scout-1"); // dropped: v3 files carry no surveys
         String v3 = SaveFile.toJson(w)
@@ -133,7 +133,7 @@ class SaveFileSchemaTest {
 
     /** Plan 11 §6: v5 saves event damage causes, solar outages and impact dust. */
     @Test void v5_roundTripsEventState() throws Exception {
-        World w = WorldGenerator.generate(4L);
+        World w = Worlds.established(4L);
         Site hub = w.findSite("site-earth-hub");
         hub.buildings.get(1).damage(spacecolony.sim.EventKind.METEOR_STRIKE, 77L);
         hub.buildings.get(3).offlineDays = 2;
@@ -152,7 +152,7 @@ class SaveFileSchemaTest {
     }
 
     @Test void olderSaves_disabledPowerPlantLoadsAsOneDayOffline() throws Exception {
-        World w = WorldGenerator.generate(4L);
+        World w = Worlds.established(4L);
         Site hub = w.findSite("site-earth-hub");
         Building plant = hub.buildings.get(3);
         assertEquals(BuildingType.POWER_PLANT, plant.type);
@@ -171,7 +171,7 @@ class SaveFileSchemaTest {
 
     /** Plan 14 §6: v9 saves how long a colony has been stuck and aid on its way. */
     @Test void v9_roundTripsStuckDaysAndAid() throws Exception {
-        World w = WorldGenerator.generate(4L);
+        World w = Worlds.established(4L);
         w.findSite("site-earth-hub").stuckDays = 7;
         w.aidUsed = true;
         w.aidArrivesTick = 12L;
@@ -184,7 +184,7 @@ class SaveFileSchemaTest {
     }
 
     @Test void v8_loadsWithItsAidStillToCome() throws Exception {
-        String v8 = SaveFile.toJson(WorldGenerator.generate(4L))
+        String v8 = SaveFile.toJson(Worlds.established(4L))
             .replace("\"schemaVersion\": " + SaveFile.SCHEMA_VERSION, "\"schemaVersion\": 8")
             .replaceAll("\"(aidArrivesTick|aidUsed|stuckDays)\": [^,]*,\\s*", "");
         assertFalse(v8.contains("aidUsed") || v8.contains("stuckDays") || v8.contains("aidArrivesTick"));
@@ -196,7 +196,7 @@ class SaveFileSchemaTest {
 
     /** Plan 10 §5: v6 saves a ship under construction and a two-fuel tank. */
     @Test void v6_roundTripsShipBuildsAndTanks() throws Exception {
-        World w = WorldGenerator.generate(5L);
+        World w = Worlds.established(5L);
         Ship h = new Ship("h1", "Mule", ShipClass.HAULER, "site-earth-hub");
         h.state = ShipState.BUILDING;
         h.buildDaysLeft = 12;
@@ -216,7 +216,7 @@ class SaveFileSchemaTest {
 
     /** Plan 10 §5: a v4 save's FUEL and ship "fuel" load as hydrogen. */
     @Test void v4_fuelLoadsAsHydrogen() throws Exception {
-        World w = WorldGenerator.generate(5L);
+        World w = Worlds.established(5L);
         w.ships.add(new Ship("h1", "Mule", ShipClass.HAULER, "site-earth-hub"));
         String v4 = SaveFile.toJson(w)
             .replace("\"schemaVersion\": " + SaveFile.SCHEMA_VERSION, "\"schemaVersion\": 4")
@@ -232,7 +232,7 @@ class SaveFileSchemaTest {
 
     /** Plan 15 §8: v10 saves where each building stands. */
     @Test void v10_roundTripsPositions() throws Exception {
-        World w = WorldGenerator.generate(6L);
+        World w = Worlds.established(6L);
         Building yard = w.findSite("site-earth-hub").buildings.get(4);
         yard.turn = 2;
         String json = SaveFile.toJson(w);
@@ -245,7 +245,7 @@ class SaveFileSchemaTest {
     }
 
     @Test void v9_buildingsAreFoundASpot_theSameOneEveryTime() throws Exception {
-        World w = WorldGenerator.generate(6L);
+        World w = Worlds.established(6L);
         Site hub = w.findSite("site-earth-hub");
         for (BuildingType t : new BuildingType[] {BuildingType.REFINERY, BuildingType.FACTORY, BuildingType.RESEARCH_LAB,
             BuildingType.FARM, BuildingType.MINE}) hub.addBuilding(new Building(t, 1));
@@ -262,5 +262,38 @@ class SaveFileSchemaTest {
     @Test void v1_buildingsAreFoundASpot() throws Exception {
         World w = SaveFile.fromJson(v1Sample());
         for (Body b : w.bodies) for (Site s : b.sites) for (Building x : s.buildings) assertTrue(x.isPlaced());
+    }
+
+    /** Plan 16: v11 saves the road to space and who gets workers first. */
+    @Test void v11_roundTripsTheRoad() throws Exception {
+        World w = Worlds.established(6L);
+        w.chapter = spacecolony.sim.Road.Chapter.STANDING;
+        w.steadyDays = 17;
+        w.findSite("site-earth-hub").buildings.get(1).priority = spacecolony.sim.Workforce.Priority.LAST;
+        String json = SaveFile.toJson(w);
+        World back = SaveFile.fromJson(json);
+        assertEquals(spacecolony.sim.Road.Chapter.STANDING, back.chapter);
+        assertEquals(17, back.steadyDays);
+        assertEquals(spacecolony.sim.Workforce.Priority.LAST, back.findSite("site-earth-hub").buildings.get(1).priority);
+        assertEquals(json, SaveFile.toJson(back));
+    }
+
+    @Test void v10_gamesAlreadyHaveSpaceOpen() throws Exception {
+        World w = Worlds.established(6L);
+        w.goals.achieved.remove("first-launch");
+        w.tech.researched.clear();
+        String v10 = SaveFile.toJson(w)
+            .replace("\"schemaVersion\": " + SaveFile.SCHEMA_VERSION, "\"schemaVersion\": 10")
+            .replace("\"SPACEPORT\"", "\"SHIPYARD\"")
+            .replaceAll("\"(chapter|priority)\": \"[A-Z]+\",?", "")
+            .replaceAll(",(\\s*})", "$1");
+        World back = SaveFile.fromJson(v10);
+        assertEquals(spacecolony.sim.Road.Chapter.OPEN, back.chapter);
+        assertTrue(back.goals.achieved.contains("first-launch"));
+        assertTrue(back.tech.researched.contains("orbital-launch"));
+        Building port = back.findSite("site-earth-hub").buildings.get(4);
+        assertEquals(BuildingType.SPACEPORT, port.type);
+        assertTrue(port.level >= spacecolony.sim.Construction.SPACEPORT_READY, "it could build ships, so it still can");
+        assertNull(spacecolony.sim.Road.whyNotShips(back));
     }
 }

@@ -28,7 +28,9 @@ class ConstructionTest {
     /** A spent-out colony can always start making COMPONENTS again; upgrades still take them. */
     @Test void factoryNeedsOnlyMetalToBuild() {
         assertEquals(Map.of(Resource.METAL, 30.0), Construction.buildCost(FACTORY).resources());
-        assertNull(Construction.whyNotBuild(site(30, 0), FACTORY));
+        World w = new World(1);
+        w.tech.researched.add("manufacturing");
+        assertNull(Construction.whyNotBuild(w, site(30, 0), FACTORY));
         assertEquals(mc(30, 5), Construction.upgradeCost(FACTORY, 2).resources());
         assertNotNull(Construction.whyNotUpgrade(site(100, 0), new Building(FACTORY, 1)));
     }
@@ -57,11 +59,11 @@ class ConstructionTest {
     @Test void whyNotBuild() {
         Site many = site(1000, 1000);
         for (int i = 0; i < 30; i++) many.addBuilding(new Building(FARM, 1));
-        assertNull(Construction.whyNotBuild(many, MINE), "only land limits a colony");
-        assertEquals("Need 12 more METAL (have 8 of 20)", Construction.whyNotBuild(site(8, 50), MINE));
+        assertNull(Construction.whyNotBuild(new World(1), many, MINE), "only land limits a colony");
+        assertEquals("Need 12 more METAL (have 8 of 20)", Construction.whyNotBuild(new World(1), site(8, 50), MINE));
         assertEquals("Need 12 more METAL (have 8 of 20) and 3 more COMPONENTS",
-            Construction.whyNotBuild(site(8, 2), MINE));
-        assertNull(Construction.whyNotBuild(site(20, 5), MINE));
+            Construction.whyNotBuild(new World(1), site(8, 2), MINE));
+        assertNull(Construction.whyNotBuild(new World(1), site(20, 5), MINE));
     }
 
     @Test void whyNotUpgrade() {

@@ -8,14 +8,13 @@ import java.util.Random;
 import org.junit.jupiter.api.Test;
 import spacecolony.sim.commands.RepairBuildingCommand;
 import spacecolony.sim.phases.EventPhase;
-import spacecolony.world.WorldGenerator;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Plan 11: where events strike, what they cost, and what they say. */
 class EventConsequencesTest {
     private static final String HUB = "site-earth-hub";
 
-    private static World world() { return WorldGenerator.generate(42L); }
+    private static World world() { return Worlds.established(42L); }
 
     private static Event last(World w) { return w.recentEvents.peekLast(); }
 
@@ -51,7 +50,7 @@ class EventConsequencesTest {
         int events = 0;
         long days = 0;
         for (long seed = 1; seed <= 6; seed++) {
-            World w = WorldGenerator.generate(seed);
+            World w = Worlds.established(seed);
             Site hub = w.findSite(HUB);
             for (int i = 0; i < 20000; i++) {
                 // Keep the hub able to suffer every kind, and undo the damage so nothing compounds.
@@ -262,7 +261,7 @@ class EventConsequencesTest {
             assertEquals(1, damaged(hub), "seed " + seed);
             Building b = hub.buildings.stream().filter(x -> !x.enabled).findFirst().orElseThrow();
             assertEquals(EventKind.EQUIPMENT_FAILURE, b.damagedBy);
-            assertTrue(last(w).message().matches("Equipment failure at Earth Hub: .+ L1 broke down \\(repair .+\\)"),
+            assertTrue(last(w).message().matches("Equipment failure at Earth Hub: .+ L\\d broke down \\(repair .+\\)"),
                 last(w).message());
         }
     }
@@ -356,7 +355,7 @@ class EventConsequencesTest {
     @Test void multiBuildingMessageNamesThemWithoutCosts() {
         World w = strike(MeteorSize.MAJOR);
         String first = last(w).message().split(EventEffects.SEPARATOR)[0];
-        assertTrue(first.matches("Major meteor strike at Earth Hub: \\w[\\w ]* L1 and \\w[\\w ]* L1 damaged"), first);
+        assertTrue(first.matches("Major meteor strike at Earth Hub: \\w[\\w ]* L\\d and \\w[\\w ]* L\\d damaged"), first);
     }
 
     // ===== helpers =====

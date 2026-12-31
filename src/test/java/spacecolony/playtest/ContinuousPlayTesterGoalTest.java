@@ -4,7 +4,7 @@ import java.util.Random;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import spacecolony.sim.*;
-import spacecolony.world.WorldGenerator;
+import spacecolony.sim.Worlds;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** The play-tester chases the game's goals in each style's own order. */
@@ -25,7 +25,7 @@ class ContinuousPlayTesterGoalTest {
     @Test
     void balancedStartsWithMarsThenMovesOn() {
         ContinuousPlayTester.style = ContinuousPlayTester.Style.BALANCED;
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         assertEquals("first-mars-colony", ContinuousPlayTester.currentGoal(w).id());
         w.goals.achieved.add("first-mars-colony");
         assertEquals("self-sufficient-mars", ContinuousPlayTester.currentGoal(w).id());
@@ -42,7 +42,7 @@ class ContinuousPlayTesterGoalTest {
 
     @Test
     void expansionGoalsNameTheirBodies() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Goal jovian = GoalCatalog.get("jovian-presence"), belt = GoalCatalog.get("belt-presence");
         assertTrue(ContinuousPlayTester.goalWants(jovian, w.findBody("europa")));
         assertFalse(ContinuousPlayTester.goalWants(jovian, w.findBody("mars")));
@@ -54,7 +54,7 @@ class ContinuousPlayTesterGoalTest {
     void colonizerHeadsForMarsWhenMarsIsTheGoal() {
         ContinuousPlayTester.style = ContinuousPlayTester.Style.BALANCED;
         ContinuousPlayTester.rng = new Random(1);
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Site hub = w.findSite("site-earth-hub");
         hub.stockpile.put(Resource.HYDROGEN, 900.0);
         Ship c = new Ship("c1", "Ark", ShipClass.COLONIZER, hub.id);
@@ -70,7 +70,7 @@ class ContinuousPlayTesterGoalTest {
     void populationGoalAddsAHabitatWhenTheHubIsNearlyFull() {
         ContinuousPlayTester.style = ContinuousPlayTester.Style.INDUSTRIALIST;
         ContinuousPlayTester.rng = new Random(1);
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Site hub = w.findSite("site-earth-hub");
         hub.population = hub.populationCap;
         for (Resource r : Resource.values()) if (r.isStockpileable()) hub.stockpile.put(r, 500.0);
@@ -85,9 +85,9 @@ class ContinuousPlayTesterGoalTest {
     void fleetGoalWaitsWhileMarsStillNeedsAColonizer() {
         ContinuousPlayTester.style = ContinuousPlayTester.Style.BALANCED;
         ContinuousPlayTester.rng = new Random(1);
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Site hub = w.findSite("site-earth-hub");
-        hub.buildings.add(new Building(BuildingType.SHIPYARD, 1));
+        hub.buildings.add(new Building(BuildingType.SPACEPORT, 1));
         for (Resource r : Resource.values()) if (r.isStockpileable()) hub.stockpile.put(r, 500.0);
         new Simulator().advance(w);
         var sites = ContinuousPlayTester.allSites(w);

@@ -6,12 +6,12 @@ import spacecolony.sim.Resource;
 import spacecolony.sim.Ship;
 import spacecolony.sim.ShipClass;
 import spacecolony.sim.World;
-import spacecolony.world.WorldGenerator;
+import spacecolony.sim.Worlds;
 import static org.junit.jupiter.api.Assertions.*;
 
 class DispatchShipDialogTest {
     @Test void colonizer_seesUnsettledBodies_haulerDoesNot() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         var forColonizer = DispatchShipDialog.destinations(w,
             new Ship("c1", "Ark", ShipClass.COLONIZER, "site-earth-hub"));
         assertEquals(new DispatchShipDialog.Destination(null, "mars"), forColonizer.get("Mars (unsettled)"));
@@ -25,7 +25,7 @@ class DispatchShipDialogTest {
     }
 
     @Test void fuelShortfall_explainsAnUnaffordableTrip() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Ship ark = new Ship("c1", "Ark", ShipClass.COLONIZER, "site-earth-hub");
         var toMars = new DispatchShipDialog.Destination(null, "mars");
         assertNull(DispatchShipDialog.fuelShortfall(w, ark, toMars, Map.of()));
@@ -44,7 +44,7 @@ class DispatchShipDialogTest {
     }
 
     @Test void explorer_seesEveryBodyWithItsSurveyTag() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Ship x = new Ship("x1", "Scout-1", ShipClass.EXPLORER, "site-earth-hub");
         var d = DispatchShipDialog.destinations(w, x);
         assertTrue(d.containsKey("site-earth-hub"));
@@ -60,7 +60,7 @@ class DispatchShipDialogTest {
     }
 
     @Test void explorer_inOrbit_tankShortfallExplained() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Ship x = new Ship("x1", "Scout-1", ShipClass.EXPLORER, null);
         x.orbitingBodyId = "mars";
         x.setTank(Resource.HYDROGEN, 0.5);

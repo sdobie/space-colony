@@ -10,7 +10,7 @@ import spacecolony.sim.ShipClass;
 import spacecolony.sim.ShipState;
 import spacecolony.sim.Site;
 import spacecolony.sim.World;
-import spacecolony.world.WorldGenerator;
+import spacecolony.sim.Worlds;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ObjectTreeModelTest {
@@ -82,7 +82,7 @@ class ObjectTreeModelTest {
     }
 
     @Test void recordsAndSamplers() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         ObjectTreeModel m = new ObjectTreeModel(w, "world");
         ObjectTreeModel.Node earth = m.child(m.child(m.root(), "bodies"), "[2]");
         assertNotNull(earth);

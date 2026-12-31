@@ -87,6 +87,8 @@ public class SystemMapPanel extends JPanel {
         });
     }
 
+    static final String CLOSED = "Look, but not yet: ships fly after your first launch from Earth Hub";
+
     @Override
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);
@@ -95,6 +97,18 @@ public class SystemMapPanel extends JPanel {
 
         int cx = getWidth() / 2;
         int cy = getHeight() / 2;
+
+        if (!spacecolony.sim.Road.spaceOpen(engine.world())) {
+            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            g2.setFont(getFont().deriveFont(java.awt.Font.BOLD, 13f));
+            int tw = g2.getFontMetrics().stringWidth(CLOSED);
+            g2.setColor(UiColors.PANEL_BACKGROUND);
+            g2.fillRoundRect(cx - tw / 2 - 14, 14, tw + 28, 28, 14, 14);
+            g2.setColor(UiColors.INFO);
+            g2.drawRoundRect(cx - tw / 2 - 14, 14, tw + 28, 28, 14, 14);
+            g2.setColor(UiColors.FOREGROUND);
+            g2.drawString(CLOSED, cx - tw / 2, 33);
+        }
 
         // Sun
         g2.setColor(UiColors.SUN);
@@ -197,7 +211,7 @@ public class SystemMapPanel extends JPanel {
 
     /**
      * One badge per colony doing each job (Plan 10 §6.1): research while a tech is queued and
-     * the colony has a working lab, and a ship build while one of its shipyards has a ship.
+     * the colony has a working lab, and a ship build while one of its spaceports has a ship.
      */
     List<BadgeSpec> badgeSpecs() {
         var w = engine.world();

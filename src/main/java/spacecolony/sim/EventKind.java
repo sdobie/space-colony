@@ -25,5 +25,9 @@ public enum EventKind {
     /** A colony can't build, repair or make materials (Plan 14 §5). */
     COLONY_STUCK,
     /** Earth's one emergency shipment reached Earth Hub (Plan 14 §3). */
-    AID_ARRIVED
+    AID_ARRIVED,
+    /** A chapter of the road to space is done (Plan 16 §6.2). */
+    CHAPTER_COMPLETED,
+    /** The first rocket left the ground (Plan 16 §6.4). */
+    LAUNCH
 }

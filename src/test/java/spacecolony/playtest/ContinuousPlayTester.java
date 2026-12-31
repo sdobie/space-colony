@@ -193,6 +193,8 @@ public class ContinuousPlayTester {
             Plan p = chaos(w, sites);
             if (p != null) return p;
         }
+        // Plan 16: until the first launch there is one job, the road to space.
+        if (!Road.spaceOpen(w)) return opening(w, hub);
         if (style == Style.SCIENTIST && count(hub, BuildingType.RESEARCH_LAB) < 3
                 && underway(hub, BuildingType.RESEARCH_LAB) == 0) {
             Plan p = build(w, hub, BuildingType.RESEARCH_LAB, "scientist wants labs");
@@ -236,6 +238,119 @@ public class ContinuousPlayTester {
         return null;
     }
 
+    /** Buildings the script puts up before the first launch. */
+    static final int OPENING_SLOTS = 40;
+    /** What the script researches first: each opens a building the road needs. */
+    static final List<String> ROAD_TECHS = List.of("metalworking", "manufacturing", "fuel-chemistry", "rocketry", "orbital-launch");
+
+    /** A move along the road to space (Plan 16), much as a player following its card would make it. */
+    static Plan opening(World w, Site s) {
+        if (w.chapter == Road.Chapter.REACHING && Road.whyNotLaunch(w) == null)
+            return new Plan(new LaunchCommand(), "launch the first rocket", null, null);
+        if (w.tech.activeId == null) {
+            for (String id : ROAD_TECHS)
+                if (!w.tech.researched.contains(id) && TechAvailability.prereqsMet(w.tech, TechCatalog.get(id)))
+                    return plain(new QueueResearchCommand(id), "research " + id);
+            for (Tech t : sortedTechs())
+                if (!w.tech.researched.contains(t.id()) && TechAvailability.prereqsMet(w.tech, t))
+                    return plain(new QueueResearchCommand(t.id()), "research " + t.id());
+        }
+        boolean neglect = style == Style.NEGLECTFUL, chapterOne = w.chapter == Road.Chapter.FOOTHOLD;
+        // 1. Stay alive: water, food and power, looking a few buildings ahead.
+        Plan p = keepUp(w, s, BuildingType.WATER_PUMP, Resource.WATER, 1.5);
+        if (p == null) p = keepUp(w, s, BuildingType.FARM, Resource.FOOD, 1.5);
+        if (p == null) p = power(w, s);
+        if (p != null) return p;
+        boolean toThePad = w.chapter == Road.Chapter.REACHING && Road.portLevel(s) < Construction.SPACEPORT_READY;
+        if (!neglect && !toThePad && s.population >= s.populationCap * .85 && underway(s, BuildingType.HABITAT) == 0) {
+            p = grow(w, s, BuildingType.HABITAT, 3, "room for more people");
+            if (p != null) return p;
+        }
+        // 2. What the card asks for, in its order.
+        for (BuildingType t : List.of(BuildingType.HABITAT, BuildingType.MINE, BuildingType.FURNACE, BuildingType.RESEARCH_LAB,
+                BuildingType.REFINERY, BuildingType.FACTORY)) {
+            if (chapterOne && t != BuildingType.HABITAT && count(s, BuildingType.HABITAT) == 0) break;
+            if (count(s, t) > 0 || t == BuildingType.FURNACE && count(s, BuildingType.REFINERY) > 0) continue;
+            p = opened(w, s, t, "the road needs a " + t);
+            if (p != null) return p;
+            // Save up for it, unless only a factory can make the COMPONENTS it needs.
+            if (Unlocks.open(w, t) && stock(s, Resource.COMPONENTS) >= Construction.buildCost(t).resources().getOrDefault(Resource.COMPONENTS, 0.0)) return null;
+        }
+        int crews = s.population - Workforce.jobsAt(s);
+        // More metal pays for everything after it.
+        if (crews >= 12 && underway(s, BuildingType.MINE) + underway(s, BuildingType.REFINERY) == 0) {
+            boolean oreSpare = stock(s, Resource.ORE) > 15;
+            p = oreSpare ? count(s, BuildingType.REFINERY) == 0 ? null : grow(w, s, BuildingType.REFINERY, 2, "ore to spare")
+                : count(s, BuildingType.MINE) + count(s, BuildingType.REFINERY) < 5 && !toThePad ? grow(w, s, BuildingType.MINE, 3, "more ore") : null;
+            if (p != null) return p;
+        }
+        if (style == Style.SCIENTIST && count(s, BuildingType.RESEARCH_LAB) < 2 && crews >= 10) {
+            p = opened(w, s, BuildingType.RESEARCH_LAB, "scientist wants labs");
+            if (p != null) return p;
+        }
+        if (stock(s, Resource.METAL) > 60 && stock(s, Resource.COMPONENTS) < 40 && crews >= 14 && underway(s, BuildingType.FACTORY) == 0
+                && levels(s, BuildingType.FACTORY) < 3) {
+            p = grow(w, s, BuildingType.FACTORY, 2, "COMPONENTS hold everything up");
+            if (p != null) return p;
+        }
+        // 3. Fuel and the spaceport.
+        if (w.tech.researched.contains("fuel-chemistry") && Fuels.valueOf(s.stockpile) < Road.LAUNCH_FUEL
+                && count(s, BuildingType.FUEL_PLANT) + count(s, BuildingType.ELECTROLYZER) == 0) {
+            p = opened(w, s, stock(s, Resource.BIOMASS) > 60 ? BuildingType.FUEL_PLANT : BuildingType.ELECTROLYZER, "fuel for the launch");
+            if (p != null) return p;
+        }
+        if (w.chapter == Road.Chapter.REACHING) {
+            Building port = s.buildings.stream().filter(b -> b.type == BuildingType.SPACEPORT).findFirst().orElse(null);
+            if (port == null) {
+                p = opened(w, s, BuildingType.SPACEPORT, "the pad");
+                if (p != null) return p;
+            } else if (port.level < Construction.SPACEPORT_READY && !port.isUnderConstruction()) {
+                if (Construction.whyNotUpgrade(w, s, port) == null)
+                    return costed(new UpgradeBuildingCommand(s.id, port.id), "spaceport stage " + (port.level + 1), s,
+                        Construction.upgradeCost(port.type, port.level + 1).resources(), -1);
+            }
+            if (toThePad) return null; // everything goes into the spaceport
+        }
+        // 4. More of what is slowest, while there are hands for it.
+        if (crews >= 12 && stock(s, Resource.METAL) > 60) {
+            if (count(s, BuildingType.MINE) < 2) return opened(w, s, BuildingType.MINE, "more ore");
+            if (count(s, BuildingType.RESEARCH_LAB) < 2) return opened(w, s, BuildingType.RESEARCH_LAB, "faster research");
+        }
+        return null;
+    }
+
+    /** Another {@code t}, or a deeper one, when {@code r} falls and won't last long or people are about to outgrow it. */
+    static Plan keepUp(World w, Site s, BuildingType t, Resource r, double each) {
+        if (underway(s, t) > 0) return null;
+        int have = count(s, t);
+        double net = s.lastDay == null ? 0 : s.lastDay.net(r), stock = stock(s, r);
+        boolean want = have == 0 || w.chapter == Road.Chapter.STANDING && net < 0 || net < 0 && stock < 60 - 40 * net || net < .1 && stock < 25;
+        if (style == Style.NEGLECTFUL && have > 0) return null;
+        // A brownout or missing hands is not solved by one more of these.
+        if (want && have > 0 && s.lastDay != null && (s.lastDay.powerFactor < 1 || s.population < Workforce.jobsAt(s))) return null;
+        return want ? grow(w, s, t, 3, r + " falling") : null;
+    }
+
+    static Plan power(World w, Site s) {
+        double made = 0, used = 0;
+        for (Building b : s.buildings) {
+            int level = b.isUnderConstruction() ? b.level + 1 : b.level;
+            if (b.type == BuildingType.POWER_PLANT) made += level * BuildingCatalog.POWER_PLANT_OUTPUT;
+            else used += BuildingCatalog.powerDraw(b.type, level);
+        }
+        if (made >= used + 2 || s.buildings.isEmpty()) return null;
+        return grow(w, s, BuildingType.POWER_PLANT, 2, "power for the next building");
+    }
+
+    /** One more {@code t} up to {@code most}, then deeper ones. */
+    static Plan grow(World w, Site s, BuildingType t, int most, String why) {
+        return count(s, t) < most ? opened(w, s, t, why) : upgradeLowest(w, s, t, why);
+    }
+
+    static int levels(Site s, BuildingType t) { return s.buildings.stream().filter(b -> b.type == t).mapToInt(b -> b.level).sum(); }
+
+    static Plan opened(World w, Site s, BuildingType t, String why) { return build(w, s, t, why, OPENING_SLOTS); }
+
     static Plan needs(World w, Site s, boolean isHub) {
         double food = stock(s, Resource.FOOD), water = stock(s, Resource.WATER), metal = stock(s, Resource.METAL);
         var day = s.lastDay;
@@ -270,7 +385,7 @@ public class ContinuousPlayTester {
         // Can't afford a refinery, or the only ones are broken and can't be repaired: a furnace
         // makes metal slowly without costing any.
         boolean noRefinery = count(s, BuildingType.REFINERY) == 0
-                && Construction.whyNotBuild(s, BuildingType.REFINERY) != null;
+                && Construction.whyNotBuild(w, s, BuildingType.REFINERY) != null;
         boolean refineriesStuck = count(s, BuildingType.REFINERY) > 0 && s.buildings.stream()
                 .filter(b -> b.type == BuildingType.REFINERY)
                 .allMatch(b -> b.level > 0 && !b.enabled && Construction.whyNotRepair(s, b) != null);
@@ -289,7 +404,7 @@ public class ContinuousPlayTester {
             if (p != null) return p;
         }
         if (isHub && free > 2) {
-            for (BuildingType t : List.of(BuildingType.RESEARCH_LAB, BuildingType.SHIPYARD, BuildingType.FACTORY)) {
+            for (BuildingType t : List.of(BuildingType.RESEARCH_LAB, BuildingType.SPACEPORT, BuildingType.FACTORY)) {
                 if (count(s, t) == 0 && metal > 60) {
                     Plan p = build(w, s, t, "hub needs a " + t);
                     if (p != null) return p;
@@ -329,7 +444,7 @@ public class ContinuousPlayTester {
         if (fuel >= 300) return null;
         for (Building b : s.buildings)
             if (b.type == BuildingType.FUEL_PLANT && b.level < 3 && stock(s, Resource.BIOMASS) > 200
-                    && Construction.whyNotUpgrade(s, b) == null)
+                    && Construction.whyNotUpgrade(w, s, b) == null)
                 return costed(new UpgradeBuildingCommand(s.id, b.id), "upgrade the fuel plant to L" + (b.level + 1), s,
                     Construction.upgradeCost(b.type, b.level + 1).resources(), -1);
         if (count(s, BuildingType.FUEL_PLANT) > 0 || underway(s, BuildingType.FUEL_PLANT) > 0) return null;
@@ -342,7 +457,7 @@ public class ContinuousPlayTester {
         int levels = s.buildings.stream().filter(b -> b.type == BuildingType.MINE && b.enabled).mapToInt(b -> b.level).sum();
         if (levels - small.level < 5) {
             for (Building b : s.buildings)
-                if (b.type == BuildingType.MINE && b != small && Construction.whyNotUpgrade(s, b) == null)
+                if (b.type == BuildingType.MINE && b != small && Construction.whyNotUpgrade(w, s, b) == null)
                     return costed(new UpgradeBuildingCommand(s.id, b.id), "deepen a mine to make room for a fuel plant", s,
                         Construction.upgradeCost(b.type, b.level + 1).resources(), -1);
             return null;
@@ -353,7 +468,7 @@ public class ContinuousPlayTester {
     }
 
     static Plan ships(World w, Site hub, List<Site> sites) {
-        boolean yard = hub.buildings.stream().anyMatch(b -> b.type == BuildingType.SHIPYARD && b.isOperational());
+        boolean yard = hub.buildings.stream().anyMatch(ShipYards::canBuild);
         long explorers = w.ships.stream().filter(s -> s.shipClass == ShipClass.EXPLORER).count();
         long haulers = w.ships.stream().filter(s -> s.shipClass == ShipClass.HAULER).count();
         long colonizers = w.ships.stream().filter(s -> s.shipClass == ShipClass.COLONIZER).count();
@@ -521,7 +636,7 @@ public class ContinuousPlayTester {
         if (s.buildings.isEmpty()) return null;
         Building b = s.buildings.get(rng.nextInt(s.buildings.size()));
         int pick = style == Style.INDUSTRIALIST ? 0 : rng.nextInt(10);
-        if (pick < 5 && Construction.whyNotUpgrade(s, b) == null)
+        if (pick < 5 && Construction.whyNotUpgrade(w, s, b) == null)
             return costed(new UpgradeBuildingCommand(s.id, b.id), "explore: upgrade " + b.type + " #" + b.id + " at " + s.id + " to L" + (b.level + 1),
                 s, Construction.upgradeCost(b.type, b.level + 1).resources(), -1);
         if (pick < 8 && b.isUnderConstruction() && Construction.whyNotCancel(b) == null)
@@ -646,9 +761,9 @@ public class ContinuousPlayTester {
                     Plan p = newShip(w, hub, ShipClass.COLONIZER);
                     if (p != null) return withWhy(p, why);
                 }
-                // Get the colonizer built in the first place: a shipyard at the hub.
-                if (count(hub, BuildingType.SHIPYARD) == 0) {
-                    Plan p = build(w, hub, BuildingType.SHIPYARD, why + " needs a colonizer");
+                // Get the colonizer built in the first place: a spaceport at the hub.
+                if (count(hub, BuildingType.SPACEPORT) == 0) {
+                    Plan p = build(w, hub, BuildingType.SPACEPORT, why + " needs a colonizer");
                     if (p != null) return p;
                 }
             }
@@ -679,8 +794,8 @@ public class ContinuousPlayTester {
                     }
                     // Out of slots: grow the buildings already there, housing first, then the farms.
                     if (free <= 1 && s.population >= s.populationCap * 0.8) {
-                        Plan p = upgradeLowest(s, BuildingType.HABITAT, why);
-                        if (p == null && foodNet <= 0) p = upgradeLowest(s, BuildingType.FARM, why + " needs FOOD");
+                        Plan p = upgradeLowest(w, s, BuildingType.HABITAT, why);
+                        if (p == null && foodNet <= 0) p = upgradeLowest(w, s, BuildingType.FARM, why + " needs FOOD");
                         if (p != null) return p;
                     }
                 }
@@ -705,17 +820,17 @@ public class ContinuousPlayTester {
     }
 
     /** Upgrades the lowest-level working {@code t} at {@code s}, or null when none can be. */
-    static Plan upgradeLowest(Site s, BuildingType t, String why) {
+    static Plan upgradeLowest(World w, Site s, BuildingType t, String why) {
         Building best = null;
         for (Building b : s.buildings)
-            if (b.type == t && Construction.whyNotUpgrade(s, b) == null && (best == null || b.level < best.level)) best = b;
+            if (b.type == t && Construction.whyNotUpgrade(w, s, b) == null && (best == null || b.level < best.level)) best = b;
         if (best == null) return null;
         return costed(new UpgradeBuildingCommand(s.id, best.id), "upgrade " + t + " #" + best.id + " at " + s.id
             + " to L" + (best.level + 1) + " (" + why + ")", s, Construction.upgradeCost(t, best.level + 1).resources(), -1);
     }
 
     static boolean hasYard(Site hub) {
-        return hub.buildings.stream().anyMatch(b -> b.type == BuildingType.SHIPYARD && b.isOperational());
+        return hub.buildings.stream().anyMatch(ShipYards::canBuild);
     }
 
     static Plan withWhy(Plan p, String why) { return new Plan(p.cmd(), p.desc() + " (" + why + ")", p.costSite(), p.expectDelta()); }
@@ -754,7 +869,7 @@ public class ContinuousPlayTester {
     }
 
     static Plan newShip(World w, Site hub, ShipClass c) {
-        // Ships cost METAL and COMPONENTS and wait for a free shipyard (Plan 10).
+        // Ships cost METAL and COMPONENTS and wait for a free spaceport (Plan 10).
         if (spacecolony.sim.ShipYards.whyNotBuild(w, hub, c) != null) return null;
         String id = "pt-ship-" + (++shipSeq);
         while (w.findShip(id) != null) id = "pt-ship-" + (++shipSeq);
@@ -763,8 +878,12 @@ public class ContinuousPlayTester {
     }
 
     static Plan build(World w, Site s, BuildingType t, String why) {
-        if (s.buildings.size() >= SLOTS) return null;
-        if (Construction.whyNotBuild(s, t) != null) return null;
+        return build(w, s, t, why, SLOTS);
+    }
+
+    static Plan build(World w, Site s, BuildingType t, String why, int slots) {
+        if (s.buildings.size() >= slots) return null;
+        if (Construction.whyNotBuild(w, s, t) != null) return null;
         var spot = Placement.bestSpot(w, s, t);
         if (spot == null) return null;
         return costed(new BuildBuildingCommand(s.id, t, spot.x(), spot.z(), spot.turn()),
@@ -887,6 +1006,9 @@ public class ContinuousPlayTester {
         }
         for (var l : s.lastDay.lines())
             if (l.resource() == Resource.BIOMASS && l.source() instanceof spacecolony.sim.economy.FlowSource.Shipping) shipped += l.amount();
+        // A strike lands after the plant has run and can burn part of the reserve.
+        for (Event e : engine.world().recentEvents)
+            if (e.kind() == EventKind.METEOR_STRIKE && e.tick() >= engine.world().tick - 1 && s.id.equals(e.siteId())) return;
         double left = stock(s, Resource.BIOMASS) - Math.min(0, shipped);
         if (burned > EPS && left < reserve - 1e-6)
             violation(at + " fuel plant left " + left + " BIOMASS, farms need " + reserve);

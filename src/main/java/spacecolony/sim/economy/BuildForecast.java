@@ -10,10 +10,12 @@ import spacecolony.sim.BuildingCatalog;
 import spacecolony.sim.BuildingSpec;
 import spacecolony.sim.BuildingType;
 import spacecolony.sim.Construction;
+import spacecolony.sim.Placement;
 import spacecolony.sim.PopCapBreakdown;
 import spacecolony.sim.Resource;
+import spacecolony.sim.ShipYards;
 import spacecolony.sim.Site;
-import spacecolony.sim.TechEffects;
+import spacecolony.sim.Workforce;
 import spacecolony.sim.World;
 
 /**
@@ -31,7 +33,7 @@ public record BuildForecast(BuildingType type, DayReport before, DayReport after
         List<Building> plus = new ArrayList<>(s.buildings);
         plus.add(new Building(type, 1));
         return forecast(w, s, type, plus, plus.size() - 1, false,
-            Construction.buildCost(type), Construction.whyNotBuild(s, type));
+            Construction.buildCost(type), Construction.whyNotBuild(w, s, type));
     }
 
     /** What upgrading building {@code buildingId} one level would do once the upgrade finishes. */
@@ -43,9 +45,11 @@ public record BuildForecast(BuildingType type, DayReport before, DayReport after
         Building next = new Building(target.type, target.level + 1);
         next.enabled = target.enabled;
         next.offlineDays = target.offlineDays;
+        next.priority = target.priority;
+        if (target.isPlaced()) next.put(new Placement.Spot(target.x, target.z, target.turn));
         plus.set(i, next);
         return forecast(w, s, target.type, plus, i, true,
-            Construction.upgradeCost(target.type, target.level + 1), Construction.whyNotUpgrade(s, target));
+            Construction.upgradeCost(target.type, target.level + 1), Construction.whyNotUpgrade(w, s, target));
     }
 
     private static BuildForecast forecast(World w, Site s, BuildingType type, List<Building> plus, int index,
@@ -55,7 +59,7 @@ public record BuildForecast(BuildingType type, DayReport before, DayReport after
         DayReport after = SiteEconomy.run(w, b, s, plus, new EnumMap<>(s.stockpile));
         BuildingOutcome added = after.outcome(index);
         return new BuildForecast(type, before, after,
-            facts(w, s, type, upgrade, before, after), warnings(w, s, type, before, after, added), cost, blocker);
+            facts(w, s, type, upgrade, plus, index, before, after), warnings(w, s, type, before, after, added), cost, blocker);
     }
 
     /** The next day at this colony as it stands; shown when {@code Site.lastDay} is null. */
@@ -70,7 +74,7 @@ public record BuildForecast(BuildingType type, DayReport before, DayReport after
         return after.net(r) - before.net(r);
     }
 
-    private static List<String> facts(World w, Site s, BuildingType type, boolean upgrade,
+    private static List<String> facts(World w, Site s, BuildingType type, boolean upgrade, List<Building> plus, int index,
                                       DayReport before, DayReport after) {
         List<String> out = new ArrayList<>();
         switch (type) {
@@ -81,20 +85,24 @@ public record BuildForecast(BuildingType type, DayReport before, DayReport after
                 out.add("Population cap " + cap.cap() + " → " + next);
             }
             case RESEARCH_LAB -> {
-                double lab = BuildingCatalog.LAB_POINTS * TechEffects.researchLabMultiplier(w.tech);
-                double now = researchPerDay(w);
-                out.add(String.format("Research %.1f → %.1f points a day", now, now + lab));
+                double now = researchPerDay(w), here = Workforce.researchPerDay(w.tech, s.population, s.buildings);
+                out.add(String.format("Research %.1f → %.1f points a day", now,
+                    now - here + Workforce.researchPerDay(w.tech, s.population, plus)));
             }
-            case SHIPYARD -> {
-                boolean has = s.buildings.stream().anyMatch(x -> x.type == BuildingType.SHIPYARD && x.isOperational());
-                if (upgrade) out.add("Builds ships faster: a day of work per level each day.");
-                else out.add(has ? "Lets " + s.name + " build one more ship at a time."
-                                 : "Lets " + s.name + " build ships, one at a time.");
+            case SPACEPORT -> {
+                int level = plus.get(index).level;
+                out.add(level == 1 ? "Stage 1 of 3: the launch pad."
+                    : level == 2 ? "Stage 2 of 3: the gantry and tower."
+                    : level == Construction.SPACEPORT_READY ? "Stage 3 of 3: ready to launch and to build ships."
+                    : "Builds ships " + ShipYards.speed(level) + " times as fast as a new spaceport.");
             }
             case POWER_PLANT -> out.add(String.format("Power %.1f → %.1f made (%.1f used)",
                 before.powerMade, after.powerMade, after.powerUsed));
             default -> {}
         }
+        int jobs = Workforce.jobs(type, plus.get(index).level) - (upgrade ? Workforce.jobs(type, plus.get(index).level - 1) : 0);
+        if (jobs > 0) out.add("Wants " + jobs + (upgrade ? " more" : "") + " workers; "
+            + Math.max(0, s.population - before.jobs) + " people here have no job");
         return out;
     }
 
@@ -134,9 +142,14 @@ public record BuildForecast(BuildingType type, DayReport before, DayReport after
         // Tech.
         if (added.limit() == Limit.NEEDS_TECH)
             out.add("Research Atmospheric Mining to pull fuel from this atmosphere.");
+        // Hands.
+        if (after.jobs > s.population && after.jobs > before.jobs)
+            out.add("Short of workers: " + after.jobs + " jobs for " + s.population + " people, so some buildings slow down.");
         // Power.
         if (after.powerFactor < 1.0 - 1e-9) {
-            if (before.powerFactor < 1.0 - 1e-9) {
+            if (after.powerMade <= 1e-9) {
+                out.add("There is no power here yet: it stands idle until a power plant runs.");
+            } else if (before.powerFactor < 1.0 - 1e-9) {
                 out.add(String.format("Makes the brownout worse: %.0f%% → %.0f%%.",
                     before.powerFactor * 100, after.powerFactor * 100));
             } else {
@@ -164,10 +177,7 @@ public record BuildForecast(BuildingType type, DayReport before, DayReport after
     /** Same sum as ResearchPhase.pointsPerTick (sim.economy can't import sim.phases). */
     private static double researchPerDay(World w) {
         double points = 0;
-        for (Body b : w.bodies) for (Site s : b.sites)
-            for (Building bd : s.buildings)
-                if (bd.enabled && bd.type == BuildingType.RESEARCH_LAB)
-                    points += bd.level * BuildingCatalog.LAB_POINTS * TechEffects.researchLabMultiplier(w.tech);
+        for (Body b : w.bodies) for (Site s : b.sites) points += Workforce.researchPerDay(w.tech, s.population, s.buildings);
         return points;
     }
 }

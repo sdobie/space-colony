@@ -94,6 +94,14 @@ tasks.register<JavaExec>("continuousPlayTest") {
     jvmArgs("-ea")
 }
 
+/** Plan 16: how each play style fares on the road to space, without a window. */
+tasks.register<JavaExec>("openingReport") {
+    group = "verification"
+    description = "Play many games of each style and report when the first launch comes."
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass = "spacecolony.playtest.OpeningReport"
+}
+
 /** Plan 9: explorer survey, Resources section, ORE overlay and place-site yields. */
 tasks.register<JavaExec>("surveyPlayTest") {
     group = "verification"

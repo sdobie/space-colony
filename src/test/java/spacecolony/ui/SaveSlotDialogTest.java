@@ -12,14 +12,14 @@ import spacecolony.save.SaveFile;
 import spacecolony.save.SaveSlots;
 import spacecolony.sim.World;
 import spacecolony.testutil.Edt;
-import spacecolony.world.WorldGenerator;
+import spacecolony.sim.Worlds;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SaveSlotDialogTest {
 
     private static SaveSlots populated(Path dir) throws Exception {
         SaveSlots slots = new SaveSlots(dir);
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         w.tick = 400;
         w.credits = 1234;
         SaveFile.save(w, slots.slotPath("alpha"));

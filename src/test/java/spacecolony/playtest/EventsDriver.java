@@ -21,7 +21,7 @@ import spacecolony.sim.Site;
 import spacecolony.sim.World;
 import spacecolony.sim.phases.EventPhase;
 import spacecolony.ui.SpaceColonyFrame;
-import spacecolony.world.WorldGenerator;
+import spacecolony.sim.Worlds;
 
 /**
  * Screenshots of Plan 11's event consequences: the event strip after one of each event, Earth
@@ -33,7 +33,7 @@ public class EventsDriver {
         PlayTestDriver.out = Path.of(args.length > 0 ? args[0] : "build/playtest/events");
         Files.createDirectories(PlayTestDriver.out);
 
-        World w = WorldGenerator.generate(42L);
+        World w = Worlds.established(42L);
         w.randomEventsEnabled = false;
         Site mars = new Site("site-mars-base", "Mars Base", "mars", 0.1, -1.9, 100);
         mars.population = 60;

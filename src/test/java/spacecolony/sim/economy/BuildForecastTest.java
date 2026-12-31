@@ -10,7 +10,7 @@ import spacecolony.sim.Resource;
 import spacecolony.sim.Simulator;
 import spacecolony.sim.Site;
 import spacecolony.sim.World;
-import spacecolony.world.WorldGenerator;
+import spacecolony.sim.Worlds;
 import static org.junit.jupiter.api.Assertions.*;
 import static spacecolony.sim.BuildingType.*;
 
@@ -18,7 +18,7 @@ class BuildForecastTest {
     private static final String HUB = "site-earth-hub";
 
     private static World earth() {
-        World w = WorldGenerator.generate(42L);
+        World w = Worlds.established(42L);
         w.randomEventsEnabled = false;
         return w;
     }

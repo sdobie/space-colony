@@ -9,11 +9,12 @@ import spacecolony.sim.phases.GoalPhase;
 import spacecolony.sim.phases.ProductionPhase;
 import spacecolony.sim.phases.RescuePhase;
 import spacecolony.sim.phases.ResearchPhase;
+import spacecolony.sim.phases.RoadPhase;
 import spacecolony.sim.phases.TransitPhase;
 
 /**
  * Tick-by-tick simulation orchestrator. Each {@link #advance(World)} call runs the
- * 9 phases in order. Player intent enters via {@link #enqueue(Command)}; UI never
+ * 10 phases in order. Player intent enters via {@link #enqueue(Command)}; UI never
  * mutates World directly.
  *
  * Per-tick phases ({@link SimPhase}):
@@ -25,7 +26,8 @@ import spacecolony.sim.phases.TransitPhase;
  *   6. Random events                        (EventPhase)
  *   7. Stuck colonies and emergency aid     (RescuePhase)
  *   8. Research progress                    (ResearchPhase)
- *   9. Goal check                           (GoalPhase)
+ *   9. The road to space                    (RoadPhase)
+ *  10. Goal check                           (GoalPhase)
  *
  * Single-threaded. {@code enqueue} is not thread-safe — call from the same thread
  * that calls {@link #advance}.
@@ -58,6 +60,7 @@ public class Simulator {
             EventPhase.run(w);
             RescuePhase.run(w);
             ResearchPhase.run(w);
+            RoadPhase.run(w);
             GoalPhase.run(w);
             return;
         }
@@ -70,6 +73,7 @@ public class Simulator {
         timed(next, SimPhase.EVENTS,     () -> EventPhase.run(w));
         timed(next, SimPhase.RESCUE,     () -> RescuePhase.run(w));
         timed(next, SimPhase.RESEARCH,   () -> ResearchPhase.run(w));
+        timed(next, SimPhase.ROAD,       () -> RoadPhase.run(w));
         timed(next, SimPhase.GOALS,      () -> GoalPhase.run(w));
     }
 

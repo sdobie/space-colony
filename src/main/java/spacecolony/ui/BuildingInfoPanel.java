@@ -120,14 +120,16 @@ public class BuildingInfoPanel extends JPanel implements Scrollable {
         }
         if (spec.powerDrawPerLevel() > 0) uses.add(fmt(spec.powerDrawPerLevel()) + " energy");
         List<String> out = new ArrayList<>();
-        if (!uses.isEmpty()) out.add("uses " + String.join(", ", uses));
         switch (spec.type()) {
             case POWER_PLANT -> makes.add(fmt(BuildingCatalog.POWER_PLANT_OUTPUT) + " energy at 1 AU, ÷ distance²");
             case HABITAT -> makes.add("+" + BuildingCatalog.HABITAT_CAP + " population cap");
             case RESEARCH_LAB -> makes.add(fmt(BuildingCatalog.LAB_POINTS) + " research point");
-            case SHIPYARD -> makes.add("ships, when you order them");
+            case SPACEPORT -> makes.add("ships, when you order them");
             default -> {}
         }
+        int jobs = spacecolony.sim.Workforce.jobs(spec.type(), 1);
+        if (jobs > 0) uses.add(jobs + " workers");
+        if (!uses.isEmpty()) out.add("uses " + String.join(", ", uses));
         if (!makes.isEmpty()) out.add("makes " + String.join(", ", makes) + (yields ? " (× ground yield)" : ""));
         if (spec.type() == BuildingType.MINE) out.add("at a gas giant, with Atmospheric Mining: "
             + fmt(BuildingCatalog.MINE_GAS_FUEL) + " HYDROGEN × yield");

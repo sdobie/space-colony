@@ -11,7 +11,7 @@ import spacecolony.sim.Resource;
 import spacecolony.sim.ShipClass;
 import spacecolony.sim.commands.BuildShipCommand;
 import spacecolony.ui.SpaceColonyFrame;
-import spacecolony.world.WorldGenerator;
+import spacecolony.sim.Worlds;
 
 /**
  * Plan 10 screenshots: a colonizer on the slipway (ship card, map badges, shipyard and lab
@@ -25,7 +25,7 @@ public class ShipsAndFuelDriver {
         SpaceColonyFrame[] frame = new SpaceColonyFrame[1];
         Engine[] eng = new Engine[1];
         SwingUtilities.invokeAndWait(() -> {
-            Engine engine = new Engine(WorldGenerator.generate(42L));
+            Engine engine = new Engine(Worlds.established(42L));
             eng[0] = engine;
             var w = engine.world();
             w.randomEventsEnabled = false;

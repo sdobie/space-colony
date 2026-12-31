@@ -198,7 +198,8 @@ public class ResourceLedgerPanel extends JPanel {
             case DISABLED -> "damaged";
             case NO_INPUT -> "no " + o.limitResource();
             case SHORT_INPUT -> "short of " + o.limitResource();
-            case RESERVED -> "leaving " + o.limitResource() + " for the farms";
+            case RESERVED -> "leaving " + o.limitResource() + (o.limitResource() == Resource.METAL ? " for repairs" : " for the farms");
+            case SHORT_STAFF -> "short of workers";
             case BROWNOUT -> "brownout";
             case DUST -> "impact dust";
             case NEEDS_TECH -> "needs Atmospheric Mining";

@@ -2,12 +2,11 @@ package spacecolony.sim;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import spacecolony.world.WorldGenerator;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Plan 14 §2 and §5: noticing colonies that can't build, repair or make materials. */
 class DeadEndTest {
-    private final World w = WorldGenerator.generate(1L);
+    private final World w = Worlds.established(1L);
     private final Site s = new Site("site-x", "Outpost", "mars", 0, 0, 100);
     private final Simulator sim = new Simulator();
 
@@ -53,46 +52,48 @@ class DeadEndTest {
         assertEquals(2, stuckEvents().size());
     }
 
-    @Test void affordableFurnaceMeansNotStuck_evenInAFullColony() {
+    @Test void affordableFurnaceMeansNotStuck_whileThereIsOreToSmelt() {
         for (int i = 0; i < 10; i++) add(BuildingType.HABITAT);
         s.stockpile.put(Resource.COMPONENTS, 5.0);
         days(1);
-        assertFalse(DeadEnd.isStuck(s));
+        assertTrue(DeadEnd.isStuck(w, s), "a furnace with nothing to smelt is no way out");
+        s.stockpile.put(Resource.ORE, 20.0);
+        assertFalse(DeadEnd.isStuck(w, s));
         s.stockpile.put(Resource.COMPONENTS, 4.0);
-        assertTrue(DeadEnd.isStuck(s));
+        assertTrue(DeadEnd.isStuck(w, s));
     }
 
     @Test void nobodyThereMeansNotStuck() {
         days(1);
-        assertTrue(DeadEnd.isStuck(s));
+        assertTrue(DeadEnd.isStuck(w, s));
         s.population = 0;
-        assertFalse(DeadEnd.isStuck(s));
+        assertFalse(DeadEnd.isStuck(w, s));
     }
 
     @Test void buildUnderWayMeansNotStuck() {
         Building b = s.addBuilding(new Building(BuildingType.MINE, 0));
         b.daysLeft = 3;
         days(1);
-        assertFalse(DeadEnd.isStuck(s));
+        assertFalse(DeadEnd.isStuck(w, s));
     }
 
     @Test void affordableRepairMeansNotStuck() {
         Building mine = add(BuildingType.MINE); // repair: 5 METAL, 1.25 COMPONENTS
         mine.damage(EventKind.METEOR_STRIKE, 0);
         days(1);
-        assertTrue(DeadEnd.isStuck(s));
+        assertTrue(DeadEnd.isStuck(w, s));
         s.stockpile.put(Resource.METAL, 10.0);
         s.stockpile.put(Resource.COMPONENTS, 4.0);
-        assertFalse(DeadEnd.isStuck(s));
+        assertFalse(DeadEnd.isStuck(w, s));
     }
 
     @Test void plantBackAfterAFlareMeansNotStuck() {
         Building plant = add(BuildingType.POWER_PLANT);
         plant.offlineDays = 4;
         days(1);
-        assertFalse(DeadEnd.isStuck(s));
+        assertFalse(DeadEnd.isStuck(w, s));
         days(3);
-        assertTrue(DeadEnd.isStuck(s));
+        assertTrue(DeadEnd.isStuck(w, s));
     }
 
     @Test void makingMetalMeansNotStuck_evenIfAFactoryUsesItAll() {
@@ -102,11 +103,11 @@ class DeadEndTest {
         s.stockpile.put(Resource.ORE, 50.0);
         days(1);
         assertTrue(s.lastDay.productionNet(Resource.METAL) > 0);
-        assertFalse(DeadEnd.isStuck(s));
+        assertFalse(DeadEnd.isStuck(w, s));
         s.stockpile.put(Resource.ORE, 0.0);
         s.stockpile.put(Resource.METAL, 0.0);
         days(1);
-        assertTrue(DeadEnd.isStuck(s));
+        assertTrue(DeadEnd.isStuck(w, s));
     }
 
     @Test void newGameHubIsNeverCloseToStuck() {

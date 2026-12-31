@@ -35,18 +35,24 @@ public final class DeadEnd {
 
     /**
      * Whether {@code s} was stuck today: people live there, nothing is being built or is about to
-     * come back from a solar flare, it can pay for no new building (slots aside) and no repair it
-     * needs, and its buildings made no METAL or COMPONENTS.
+     * come back from a solar flare, it can pay for no building it may order (a furnace with no ore
+     * to smelt doesn't count) and no repair it needs, and its buildings made no METAL or COMPONENTS.
      */
-    public static boolean isStuck(Site s) {
+    public static boolean isStuck(World w, Site s) {
         if (s.population <= 0 || s.lastDay == null) return false;
         for (Building b : s.buildings) {
             if (b.isUnderConstruction() || b.offlineDays > 0) return false;
             if (!b.enabled && Construction.whyNotRepair(s, b) == null) return false;
         }
-        for (BuildingType t : BuildingType.values())
-            if (Construction.buildCost(t).shortfall(s.stockpile).isEmpty()) return false;
+        for (BuildingType t : BuildingType.values()) {
+            if (t == BuildingType.FURNACE && !hasOre(s)) continue; // paid for in COMPONENTS, but no way out
+            if (Unlocks.open(w, t) && Construction.buildCost(t).shortfall(s.stockpile).isEmpty()) return false;
+        }
         return !makes(s.lastDay, Resource.METAL) && !makes(s.lastDay, Resource.COMPONENTS);
+    }
+
+    private static boolean hasOre(Site s) {
+        return s.stockpile.getOrDefault(Resource.ORE, 0.0) >= 1 || makes(s.lastDay, Resource.ORE);
     }
 
     /** Any building's output counts, even when another building used it all. */
@@ -86,7 +92,7 @@ public final class DeadEnd {
                 ship.shipClass.cost().resources().forEach((r, v) -> all.merge(r, v, Double::sum));
         }
         for (BuildingType t : BuildingType.values())
-            if (Construction.buildCost(t).shortfall(all).isEmpty()) return true;
+            if (Unlocks.open(w, t) && Construction.buildCost(t).shortfall(all).isEmpty()) return true;
         return false;
     }
 

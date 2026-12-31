@@ -2,7 +2,6 @@ package spacecolony.sim;
 
 import org.junit.jupiter.api.Test;
 import spacecolony.sim.commands.QueueResearchCommand;
-import spacecolony.world.WorldGenerator;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ResearchTechEffectsTest {
@@ -28,7 +27,7 @@ class ResearchTechEffectsTest {
     }
 
     private static long ticksToComplete(String target, String... preResearched) {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         for (String id : preResearched) w.tech.researched.add(id);
         // Goal rewards add research points (Plan 12's first-research goal); keep them out of the timing.
         GoalCatalog.all().forEach(g -> w.goals.achieved.add(g.id()));

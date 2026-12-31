@@ -11,7 +11,7 @@ import spacecolony.sim.Building;
 import spacecolony.sim.BuildingType;
 import spacecolony.sim.World;
 import spacecolony.testutil.Edt;
-import spacecolony.world.WorldGenerator;
+import spacecolony.sim.Worlds;
 import static org.junit.jupiter.api.Assertions.*;
 
 class EngineLoggingTest {
@@ -37,7 +37,7 @@ class EngineLoggingTest {
 
     @Test void tickEvents_areLoggedToSimEventsLogger() throws Exception {
         List<LogRecord> got = capture("spacecolony.sim.events", () -> {
-            World w = WorldGenerator.generate(1L);
+            World w = Worlds.established(1L);
             w.findSite("site-earth-hub").buildings.add(new Building(BuildingType.RESEARCH_LAB, 1));
             w.tech.activeId = "basic-mining";
             w.tech.accumulatedPoints = 99.5;
@@ -50,7 +50,7 @@ class EngineLoggingTest {
 
     @Test void eachEvent_isLoggedOnceAcrossTicks() throws Exception {
         List<LogRecord> got = capture("spacecolony.sim.events", () -> {
-            Engine e = new Engine(WorldGenerator.generate(1L));
+            Engine e = new Engine(Worlds.established(1L));
             e.advanceSilently(2000);
             e.tick();
             e.tick();
@@ -62,7 +62,7 @@ class EngineLoggingTest {
 
     @Test void debugEdit_isLoggedWithDescription() throws Exception {
         List<LogRecord> got = capture("spacecolony.debug", () -> {
-            Engine e = new Engine(WorldGenerator.generate(1L));
+            Engine e = new Engine(Worlds.established(1L));
             e.applyDebugEdit("set credits", w -> w.credits = 7);
         });
         assertTrue(got.stream().anyMatch(r -> r.getLevel() == Level.INFO && r.getMessage().contains("set credits")));
@@ -70,8 +70,8 @@ class EngineLoggingTest {
 
     @Test void reset_isLoggedWithSeed() throws Exception {
         List<LogRecord> got = capture("spacecolony.engine", () -> {
-            Engine e = new Engine(WorldGenerator.generate(1L));
-            e.reset(WorldGenerator.generate(77L));
+            Engine e = new Engine(Worlds.established(1L));
+            e.reset(Worlds.established(77L));
         });
         assertTrue(got.stream().anyMatch(r -> r.getMessage().contains("seed=77")));
     }

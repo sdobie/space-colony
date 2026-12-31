@@ -5,7 +5,6 @@ import org.junit.jupiter.api.Test;
 import spacecolony.sim.commands.BuildShipCommand;
 import spacecolony.sim.commands.DispatchShipCommand;
 import spacecolony.sim.phases.TransitPhase;
-import spacecolony.world.WorldGenerator;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Plan 6 §6.1: departures draw the trip's fuel shortfall from the origin's FUEL stock. */
@@ -14,7 +13,7 @@ class RefuelTest {
 
     /** Earth Hub with a fresh hauler, and a Mars site to fly to. */
     private static World world(double hubFuel) {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         w.findBody("mars").sites.add(new Site("site-mars-1", "Mars 1", "mars", 0, 0, 100));
         w.findSite(HUB).stockpile.put(Resource.HYDROGEN, hubFuel);
         Simulator sim = new Simulator();

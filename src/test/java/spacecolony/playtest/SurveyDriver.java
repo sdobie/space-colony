@@ -25,7 +25,7 @@ import spacecolony.sim.commands.DispatchShipCommand;
 import spacecolony.ui.BodyViewPanel;
 import spacecolony.ui.SpaceColonyFrame;
 import spacecolony.ui.dialogs.PlaceSiteDialog;
-import spacecolony.world.WorldGenerator;
+import spacecolony.sim.Worlds;
 
 /**
  * Plan 9 play-test: builds an explorer at Earth Hub, surveys Mars, shows the Resources section
@@ -41,7 +41,7 @@ public class SurveyDriver {
         PlayTestDriver.out = Path.of(args.length > 0 ? args[0] : "build/playtest/survey");
         Files.createDirectories(PlayTestDriver.out);
         SwingUtilities.invokeAndWait(() -> {
-            engine = new Engine(WorldGenerator.generate(42L));
+            engine = new Engine(Worlds.established(42L));
             frame = new SpaceColonyFrame(engine);
             frame.setSize(1400, 900);
             frame.setVisible(true);

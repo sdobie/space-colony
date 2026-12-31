@@ -6,14 +6,14 @@ import org.junit.jupiter.api.Test;
 import spacecolony.sim.BuildingType;
 import spacecolony.sim.commands.BuildBuildingCommand;
 import spacecolony.testutil.Edt;
-import spacecolony.world.WorldGenerator;
+import spacecolony.sim.Worlds;
 import static org.junit.jupiter.api.Assertions.*;
 
 class EngineTest {
     @Test
     void tick_advancesWorldAndFiresEvent() throws Exception {
         Edt.run(() -> {
-            Engine engine = new Engine(WorldGenerator.generate(1L));
+            Engine engine = new Engine(Worlds.established(1L));
             List<EngineEvent> received = new ArrayList<>();
             engine.addListener(received::add);
             long before = engine.world().tick;
@@ -26,7 +26,7 @@ class EngineTest {
     @Test
     void enqueue_appliesCommandOnNextTick() throws Exception {
         Edt.run(() -> {
-            Engine engine = new Engine(WorldGenerator.generate(1L));
+            Engine engine = new Engine(Worlds.established(1L));
             int before = engine.world().findSite("site-earth-hub").buildings.size();
             engine.enqueue(new BuildBuildingCommand("site-earth-hub", BuildingType.RESEARCH_LAB));
             engine.tick();
@@ -37,7 +37,7 @@ class EngineTest {
     @Test
     void selectionChange_firesEvent() throws Exception {
         Edt.run(() -> {
-            Engine engine = new Engine(WorldGenerator.generate(1L));
+            Engine engine = new Engine(Worlds.established(1L));
             List<EngineEvent> received = new ArrayList<>();
             engine.addListener(received::add);
             engine.setSelection(Selection.body("mars"));
@@ -49,13 +49,13 @@ class EngineTest {
 
     @Test
     void initialSelectionIsNone() {
-        Engine engine = new Engine(WorldGenerator.generate(1L));
+        Engine engine = new Engine(Worlds.established(1L));
         assertEquals(Selection.NONE, engine.selection());
     }
 
     @Test
     void initialSpeedIsPaused() {
-        Engine engine = new Engine(WorldGenerator.generate(1L));
+        Engine engine = new Engine(Worlds.established(1L));
         assertEquals(Speed.PAUSED, engine.speed());
     }
 }

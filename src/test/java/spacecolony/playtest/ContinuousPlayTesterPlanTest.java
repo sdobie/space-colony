@@ -7,7 +7,7 @@ import spacecolony.sim.Resource;
 import spacecolony.sim.Simulator;
 import spacecolony.sim.Site;
 import spacecolony.sim.World;
-import spacecolony.world.WorldGenerator;
+import spacecolony.sim.Worlds;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** The play-tester's own move choice: it should take the way out the game offers. */
@@ -16,7 +16,7 @@ class ContinuousPlayTesterPlanTest {
     @Test
     void brokenRefineryWithNoMetalToRepairIt_buildsFurnace() {
         ContinuousPlayTester.style = ContinuousPlayTester.Style.BALANCED;
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Site s = w.findSite("site-earth-hub");
         s.buildings.removeIf(b -> b.type == BuildingType.REFINERY || b.type == BuildingType.FURNACE);
         Building refinery = new Building(BuildingType.REFINERY, 1);

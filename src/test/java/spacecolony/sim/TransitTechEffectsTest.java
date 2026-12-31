@@ -3,7 +3,6 @@ package spacecolony.sim;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import spacecolony.sim.commands.DispatchShipCommand;
-import spacecolony.world.WorldGenerator;
 import static org.junit.jupiter.api.Assertions.*;
 
 class TransitTechEffectsTest {
@@ -31,7 +30,7 @@ class TransitTechEffectsTest {
 
     /** Drive the ship through LOADING -> IN_TRANSIT and return fuel consumed at departure. */
     private static double fuelConsumedOnDispatch(String... techs) {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         for (String id : techs) w.tech.researched.add(id);
 
         Site origin = w.findSite("site-earth-hub");

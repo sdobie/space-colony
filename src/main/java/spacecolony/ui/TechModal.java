@@ -158,6 +158,8 @@ public class TechModal {
             row.add(bar);
         }
         row.add(label("  " + t.description(), UiColors.FOREGROUND_DIM));
+        List<String> opens = spacecolony.sim.Unlocks.openedBy(t.id());
+        if (!opens.isEmpty()) row.add(label("  Unlocks: " + String.join(", ", opens), done ? UiColors.FOREGROUND_DIM : DELTA_GOOD));
         for (TechEffects.Delta d : TechEffects.deltas(tech, t.id())) {
             Color c = done ? UiColors.FOREGROUND_DIM : improves(d) ? DELTA_GOOD : UiColors.WARNING;
             row.add(label("  " + formatDelta(d, done), c));

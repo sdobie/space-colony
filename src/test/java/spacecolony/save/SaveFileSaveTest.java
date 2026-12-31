@@ -5,14 +5,14 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import spacecolony.sim.World;
-import spacecolony.world.WorldGenerator;
+import spacecolony.sim.Worlds;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SaveFileSaveTest {
 
     @Test
     void save_writesFileWithSchemaVersion1(@TempDir Path tmp) throws Exception {
-        World w = WorldGenerator.generate(7L);
+        World w = Worlds.established(7L);
         Path file = tmp.resolve("test.json");
         SaveFile.save(w, file);
         assertTrue(Files.exists(file));
@@ -24,7 +24,7 @@ class SaveFileSaveTest {
 
     @Test
     void save_createsParentDirIfMissing(@TempDir Path tmp) throws Exception {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Path nested = tmp.resolve("a").resolve("b").resolve("c.json");
         SaveFile.save(w, nested);
         assertTrue(Files.exists(nested));
@@ -32,7 +32,7 @@ class SaveFileSaveTest {
 
     @Test
     void save_atomicReplace_leavesNoTmpFile(@TempDir Path tmp) throws Exception {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Path file = tmp.resolve("test.json");
         SaveFile.save(w, file);
         SaveFile.save(w, file); // overwrite
@@ -44,7 +44,7 @@ class SaveFileSaveTest {
 
     @Test
     void save_includesAllPlayerState(@TempDir Path tmp) throws Exception {
-        World w = WorldGenerator.generate(42L);
+        World w = Worlds.established(42L);
         w.credits = 12345;
         w.tick = 100;
         w.tech.researched.add("basic-mining");
@@ -55,7 +55,7 @@ class SaveFileSaveTest {
         assertEquals(12345L, ((JsonValue.JsonNumber) root.values().get("credits")).asLong());
         JsonValue.JsonObject tech = (JsonValue.JsonObject) root.values().get("tech");
         JsonValue.JsonArray researched = (JsonValue.JsonArray) tech.values().get("researched");
-        assertEquals(1, researched.values().size());
-        assertEquals("basic-mining", ((JsonValue.JsonString) researched.values().get(0)).value());
+        assertEquals(6, researched.values().size());
+        assertTrue(researched.values().stream().anyMatch(v -> ((JsonValue.JsonString) v).value().equals("basic-mining")));
     }
 }

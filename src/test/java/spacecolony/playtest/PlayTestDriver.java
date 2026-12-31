@@ -46,7 +46,7 @@ import spacecolony.ui.SpaceColonyFrame;
 import spacecolony.ui.TechModal;
 import spacecolony.ui.ResourceLedgerPanel;
 import spacecolony.ui.dialogs.DispatchShipDialog;
-import spacecolony.world.WorldGenerator;
+import spacecolony.sim.Worlds;
 
 /**
  * Drives the real Space Colony Swing app through Plan 4's Task 19 Step 4 checklist.
@@ -80,7 +80,7 @@ public class PlayTestDriver {
         startResponderThread();
 
         SwingUtilities.invokeAndWait(() -> {
-            engine = new Engine(WorldGenerator.generate(1L));
+            engine = new Engine(Worlds.established(1L));
             frame = new SpaceColonyFrame(engine);
             frame.setVisible(true);
         });

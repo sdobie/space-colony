@@ -24,7 +24,7 @@ import spacecolony.sim.commands.SetRouteCommand;
 import spacecolony.ui.GoalsModal;
 import spacecolony.ui.SpaceColonyFrame;
 import spacecolony.ui.dialogs.DispatchShipDialog;
-import spacecolony.world.WorldGenerator;
+import spacecolony.sim.Worlds;
 
 /**
  * Plan 12 screenshots: days-left gauges on colony cards, the Next goal readout and auto-pause
@@ -39,7 +39,7 @@ public class FunAndFlowDriver {
         SpaceColonyFrame[] frame = new SpaceColonyFrame[1];
         Engine[] eng = new Engine[1];
         SwingUtilities.invokeAndWait(() -> {
-            Engine engine = new Engine(WorldGenerator.generate(42L));
+            Engine engine = new Engine(Worlds.established(42L));
             eng[0] = engine;
             var w = engine.world();
             w.randomEventsEnabled = false;

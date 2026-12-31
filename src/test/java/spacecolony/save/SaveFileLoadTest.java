@@ -15,14 +15,14 @@ import spacecolony.sim.Site;
 import spacecolony.sim.World;
 import spacecolony.sim.commands.DispatchShipCommand;
 import spacecolony.sim.commands.QueueResearchCommand;
-import spacecolony.world.WorldGenerator;
+import spacecolony.sim.Worlds;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SaveFileLoadTest {
 
     @Test
     void roundTrip_freshWorld_preservesAllState(@TempDir Path tmp) throws Exception {
-        World w = WorldGenerator.generate(7L);
+        World w = Worlds.established(7L);
         Path f = tmp.resolve("a.json");
         SaveFile.save(w, f);
         World loaded = SaveFile.load(f);
@@ -35,7 +35,7 @@ class SaveFileLoadTest {
 
     @Test
     void roundTrip_afterSimulation_isDeterministic(@TempDir Path tmp) throws Exception {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Simulator sim = new Simulator();
         sim.enqueue(new QueueResearchCommand("basic-mining"));
         for (int i = 0; i < 500; i++) sim.advance(w);
@@ -63,7 +63,7 @@ class SaveFileLoadTest {
 
     @Test
     void roundTrip_shipInTransit_preservesArrivalTick(@TempDir Path tmp) throws Exception {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         // Plant a Mars site and a hauler with fuel; dispatch and let it depart.
         Site mars = new Site("site-mars-1", "Mars 1", "mars", 0.0, 0.0, 100);
         w.findBody("mars").sites.add(mars);

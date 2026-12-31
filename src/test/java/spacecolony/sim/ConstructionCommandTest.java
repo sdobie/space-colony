@@ -6,7 +6,6 @@ import org.junit.jupiter.api.Test;
 import spacecolony.sim.commands.*;
 import spacecolony.sim.economy.FlowLine;
 import spacecolony.sim.economy.Limit;
-import spacecolony.world.WorldGenerator;
 import static org.junit.jupiter.api.Assertions.*;
 import static spacecolony.sim.BuildingType.*;
 
@@ -18,7 +17,7 @@ class ConstructionCommandTest {
 
     @BeforeEach
     void setUp() {
-        w = WorldGenerator.generate(1L);
+        w = Worlds.established(1L);
         w.randomEventsEnabled = false;
         hub = w.findSite(HUB);
     }
@@ -76,11 +75,11 @@ class ConstructionCommandTest {
         for (int i = 0; i < 5; i++) hub.addBuilding(new Building(HABITAT, 1));
         tick(new BuildBuildingCommand(HUB, FARM));
         assertEquals(11, hub.buildings.size());
-        while (Placement.place(w, hub, SHIPYARD) != null) { }
+        while (Placement.place(w, hub, SPACEPORT) != null) { }
         hub.stockpile.put(Resource.METAL, 500.0);
         hub.stockpile.put(Resource.COMPONENTS, 500.0);
-        tick(new BuildBuildingCommand(HUB, SHIPYARD));
-        assertTrue(rejections().contains("No room left at Earth Hub for a shipyard"), rejections().toString());
+        tick(new BuildBuildingCommand(HUB, SPACEPORT));
+        assertTrue(rejections().contains("No room left at Earth Hub for a spaceport"), rejections().toString());
     }
 
     @Test void newFarmFinishesAfterItsBuildTimeThenProduces() {
@@ -143,23 +142,23 @@ class ConstructionCommandTest {
     }
 
     @Test void demolishRefundsHalfAndFreesTheLand() {
-        Building yard = first(SHIPYARD);
+        Building yard = first(SPACEPORT);
         tick(new DemolishBuildingCommand(HUB, yard.id));
         assertFalse(hub.buildings.contains(yard));
-        assertEquals(125.0, stock(Resource.METAL), 1e-9);
-        assertEquals(60.0, stock(Resource.COMPONENTS), 1e-9);
+        assertEquals(175.0, stock(Resource.METAL), 1e-9);
+        assertEquals(80.0, stock(Resource.COMPONENTS), 1e-9);
     }
 
     @Test void refundStopsAtTheCap() {
         hub.stockpile.put(Resource.METAL, 990.0);
-        tick(new DemolishBuildingCommand(HUB, first(SHIPYARD).id));
+        tick(new DemolishBuildingCommand(HUB, first(SPACEPORT).id));
         assertEquals(1000.0, stock(Resource.METAL), 1e-9);
     }
 
     @Test void queuedDemolitionsHitTheIntendedBuildings() {
         int farm = first(FARM).id, mine = first(MINE).id;
         tick(new DemolishBuildingCommand(HUB, farm), new DemolishBuildingCommand(HUB, mine));
-        assertEquals(List.of(HABITAT, POWER_PLANT, SHIPYARD), hub.buildings.stream().map(b -> b.type).toList());
+        assertEquals(List.of(HABITAT, POWER_PLANT, SPACEPORT), hub.buildings.stream().map(b -> b.type).toList());
     }
 
     @Test void unknownBuildingIsRejected() {
@@ -178,8 +177,8 @@ class ConstructionCommandTest {
     }
 
     @Test void shipyardUnderConstructionCantBuildShips() {
-        hub.buildings.remove(first(SHIPYARD));
-        tick(new BuildBuildingCommand(HUB, SHIPYARD));
+        hub.buildings.remove(first(SPACEPORT));
+        tick(new BuildBuildingCommand(HUB, SPACEPORT));
         tick(new BuildShipCommand("h1", "Mule", ShipClass.HAULER, HUB));
         assertNull(w.findShip("h1"));
     }

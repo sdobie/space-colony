@@ -2,13 +2,12 @@ package spacecolony.sim;
 
 import org.junit.jupiter.api.Test;
 import spacecolony.sim.commands.BuildSiteCommand;
-import spacecolony.world.WorldGenerator;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SiteBaseTest {
     @Test
     void earthHub_siteBase_is200() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Site earthHub = w.findSite("site-earth-hub");
         assertEquals(200, earthHub.siteBase);
         assertEquals(200, earthHub.populationCap, "initial cap equals siteBase before HABITAT boost is computed");
@@ -16,7 +15,7 @@ class SiteBaseTest {
 
     @Test
     void colonizerPlantedSite_siteBase_is100() {
-        World w = WorldGenerator.generate(2L);
+        World w = Worlds.established(2L);
         // Inject a colonizer at Mars manually so we can fire BuildSiteCommand without
         // running a multi-tick transit.
         Ship colonizer = new Ship("colo-1", "Colo", ShipClass.COLONIZER, "site-mars-stub");

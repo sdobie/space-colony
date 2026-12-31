@@ -10,21 +10,22 @@ public final class GoalCatalog {
     static {
         // Getting started (Plan 12 §6.1): a chain of quick goals, in the order a new player meets them.
         tally("first-building", "Break Ground", "Finish building something new.", 500, 20, GoalState.BUILDINGS);
-        state("first-research", "First Light", "Research a tech.", 500, 20, w -> !w.tech.researched.isEmpty());
-        tally("first-ship", "Launch Day", "Build a ship.", 500, 30, GoalState.SHIPS_BUILT);
+        tally("first-research", "First Light", "Research a tech.", 500, 20, GoalState.TECHS);
         tally("first-upgrade", "Moving Up", "Finish a building upgrade.", 500, 30, GoalState.UPGRADES);
-        state("first-survey", "Eyes Out", "Survey a body other than Earth with an explorer.", 750, 40,
-            w -> w.surveyedBodies.stream().anyMatch(id -> !id.equals(spacecolony.world.SystemLayout.STARTING_SITE_BODY)));
         state("water-positive", "Water Works",
-            "End a day with a colony's WATER steady or rising, with people there and a working refinery.", 750, 40,
+            "End a day with a colony's WATER steady or rising, with people there and a working pump or refinery.", 750, 40,
             GoalCatalog::waterPositive);
         add(new Goal("pop-250", "Growing", "Total population across all sites >= 250.",
             GoalCategory.GETTING_STARTED, 750, 40, w -> totalPop(w) >= 250, w -> totalPop(w) / 250.0));
-        tally("first-delivery", "Special Delivery", "Unload cargo at a colony other than the one it came from.",
-            750, 50, GoalState.DELIVERIES);
         state("first-fuel", "Fuel Up", "Make HYDROGEN or SYNFUEL at any colony.", 1000, 50, GoalCatalog::makesFuel);
+        tally("first-launch", "Liftoff", "Launch the first rocket from Earth Hub.", 2000, 60, GoalState.LAUNCHES);
+        tally("first-ship", "Shipwrights", "Build a ship.", 500, 30, GoalState.SHIPS_BUILT);
+        state("first-survey", "Eyes Out", "Survey a body other than Earth with an explorer.", 750, 40,
+            w -> w.surveyedBodies.stream().anyMatch(id -> !id.equals(spacecolony.world.SystemLayout.STARTING_SITE_BODY)));
         add(new Goal("second-colony", "Second Home", "Have two colonies.", GoalCategory.GETTING_STARTED, 1000, 60,
             w -> colonies(w) >= 2, w -> colonies(w) / 2.0));
+        tally("first-delivery", "Special Delivery", "Unload cargo at a colony other than the one it came from.",
+            750, 50, GoalState.DELIVERIES);
         tally("first-route", "Supply Line", "A ship on a supply route completes a round trip.", 1000, 60,
             GoalState.ROUTE_TRIPS);
         add(new Goal("pop-500", "Settled In", "Total population across all sites >= 500.",
@@ -82,7 +83,7 @@ public final class GoalCatalog {
     static boolean waterPositive(World w) {
         return w.bodies.stream().flatMap(b -> b.sites.stream()).anyMatch(s ->
             s.population > 0 && s.lastDay != null && s.lastDay.net(Resource.WATER) >= 0
-                && s.buildings.stream().anyMatch(b -> b.type == BuildingType.REFINERY && b.isOperational()));
+                && s.buildings.stream().anyMatch(b -> (b.type == BuildingType.REFINERY || b.type == BuildingType.WATER_PUMP) && b.isOperational()));
     }
 
     static boolean makesFuel(World w) {

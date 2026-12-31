@@ -4,7 +4,6 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import spacecolony.sim.commands.BuildBuildingCommand;
 import spacecolony.world.ColonyMap;
-import spacecolony.world.WorldGenerator;
 import static org.junit.jupiter.api.Assertions.*;
 
 public class PlacementTest {
@@ -65,20 +64,20 @@ public class PlacementTest {
     @Test void bestSpotIsLegalForAsLongAsThereIsRoom() {
         int n = 0;
         while (true) {
-            Placement.Spot p = Placement.bestSpot(w, s, BuildingType.SHIPYARD);
+            Placement.Spot p = Placement.bestSpot(w, s, BuildingType.SPACEPORT);
             if (p == null) break;
-            assertNull(why(BuildingType.SHIPYARD, p.x(), p.z(), p.turn()));
-            stand(BuildingType.SHIPYARD, p.x(), p.z(), p.turn());
+            assertNull(why(BuildingType.SPACEPORT, p.x(), p.z(), p.turn()));
+            stand(BuildingType.SPACEPORT, p.x(), p.z(), p.turn());
             n++;
         }
-        assertTrue(n >= 12, "only " + n);
+        assertTrue(n >= 8, "only " + n);
         for (int turn = 0; turn < 4; turn++) for (int x = 0; x < ColonyMap.SIZE; x++) for (int z = 0; z < ColonyMap.SIZE; z++)
-            assertNotNull(why(BuildingType.SHIPYARD, x, z, turn));
+            assertNotNull(why(BuildingType.SPACEPORT, x, z, turn));
     }
 
     @Test void newGamesStandOnLegalLand() {
         for (long seed = 0; seed < 30; seed++) {
-            World g = WorldGenerator.generate(seed);
+            World g = Worlds.established(seed);
             assertLegal(g, g.findSite(HUB));
         }
     }
@@ -110,7 +109,7 @@ public class PlacementTest {
     }
 
     @Test void commandsAreHeldToTheSameRules() {
-        World g = WorldGenerator.generate(3);
+        World g = Worlds.established(3);
         Site hub = g.findSite(HUB);
         Simulator sim = new Simulator();
         Building farm = hub.buildings.get(1);
@@ -128,5 +127,40 @@ public class PlacementTest {
         assertEquals(p.x(), hub.buildings.get(5).x);
         assertEquals(p.turn(), hub.buildings.get(5).turn);
         assertLegal(g, hub);
+    }
+
+    @Test void aPumpStandsWithItsFeetInTheRiver() {
+        Placement.Spot p = Placement.bestSpot(w, s, BuildingType.WATER_PUMP);
+        assertNull(why(BuildingType.WATER_PUMP, p.x(), p.z(), p.turn()));
+        assertEquals("A pump needs its front in water", why(BuildingType.WATER_PUMP, 16, 20, 0));
+        assertEquals("There's no open water here to pump", Placement.whyNot(ColonyMap.of(7, "m", "mars"),
+            List.of(), BuildingType.WATER_PUMP, 16, 20, 0));
+    }
+
+    @Test void everyStartHasRoomForTheWholeRoadToSpace() {
+        for (long seed = 0; seed < 200; seed++) {
+            World a = spacecolony.world.WorldGenerator.generate(seed);
+            Site hub = a.findSite(HUB);
+            for (BuildingType t : new BuildingType[] {BuildingType.WATER_PUMP, BuildingType.WATER_PUMP, BuildingType.WATER_PUMP,
+                BuildingType.FARM, BuildingType.FARM, BuildingType.FARM, BuildingType.FARM, BuildingType.FARM,
+                BuildingType.POWER_PLANT, BuildingType.POWER_PLANT, BuildingType.POWER_PLANT, BuildingType.HABITAT, BuildingType.HABITAT,
+                BuildingType.MINE, BuildingType.MINE, BuildingType.FURNACE, BuildingType.REFINERY, BuildingType.RESEARCH_LAB,
+                BuildingType.FACTORY, BuildingType.FACTORY, BuildingType.FUEL_PLANT, BuildingType.SPACEPORT})
+                assertNotNull(Placement.place(a, hub, t), t + " at seed " + seed);
+            assertLegal(a, hub);
+        }
+    }
+
+    @Test void goodGroundPays() {
+        int[] near = null, far = null;
+        for (int x = 0; x < ColonyMap.SIZE - 4; x++) for (int z = 0; z < ColonyMap.SIZE - 4; z++) {
+            if (why(BuildingType.FARM, x, z, 0) != null) continue;
+            if (Placement.groundFactor(land, BuildingType.FARM, x, z, 0) > 1) near = new int[] {x, z}; else far = new int[] {x, z};
+        }
+        assertEquals("By the water: +25% food", Placement.groundWords(land, BuildingType.FARM, near[0], near[1], 0));
+        assertEquals("Farms near water grow more", Placement.groundWords(land, BuildingType.FARM, far[0], far[1], 0));
+        Placement.Spot p = Placement.bestSpot(w, s, BuildingType.MINE);
+        assertTrue(Placement.groundWords(land, BuildingType.MINE, p.x(), p.z(), p.turn()).contains("ore tiles in reach"));
+        assertNull(Placement.groundWords(land, BuildingType.HABITAT, 16, 20, 0));
     }
 }

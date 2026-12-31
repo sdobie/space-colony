@@ -19,12 +19,18 @@ public final class Construction {
     public static final int MAX_LEVEL = 5;
     /** An upgrade to level L costs the type's upgrade base × L × this. */
     static final double UPGRADE_STEP = 0.5;
+    /** The level at which a spaceport can launch and build ships: its third stage (Plan 16 §6.4). */
+    public static final int SPACEPORT_READY = 3;
+    /** What each of a spaceport's levels costs. */
+    static final List<BuildCost> SPACEPORT_STAGES = List.of(BuildCost.of(40, 10, 8), BuildCost.of(50, 20, 8),
+        BuildCost.of(60, 30, 10), BuildCost.of(80, 35, 12), BuildCost.of(100, 45, 15));
     static final double REPAIR = 0.25;
     static final double DEMOLISH_REFUND = 0.5;
 
     public static BuildCost buildCost(BuildingType t) { return BuildingCatalog.get(t).cost(); }
 
     public static BuildCost upgradeCost(BuildingType t, int toLevel) {
+        if (t == BuildingType.SPACEPORT) return SPACEPORT_STAGES.get(Math.clamp(toLevel, 1, MAX_LEVEL) - 1);
         return BuildingCatalog.get(t).upgradeBase().scaled(toLevel * UPGRADE_STEP);
     }
 
@@ -59,15 +65,28 @@ public final class Construction {
         return new EnumMap<>(step.resources());
     }
 
-    /** Why {@code s} can't pay for a new {@code t} now, or null. Where it fits is {@link Placement}'s business. */
-    public static String whyNotBuild(Site s, BuildingType t) {
-        return whyNotBuild(s.stockpile, t);
+    /**
+     * Why {@code s} can't order a new {@code t} now, or null: something to research first, or not
+     * enough to pay with. Where it fits is {@link Placement}'s business.
+     */
+    public static String whyNotBuild(World w, Site s, BuildingType t) { return whyNotBuild(w, s.stockpile, t); }
+
+    /** As {@link #whyNotBuild(World, Site, BuildingType)} with {@code stock} to spend. */
+    public static String whyNotBuild(World w, Map<Resource, Double> stock, BuildingType t) {
+        String locked = Unlocks.whyNot(w, t, 1);
+        return locked != null ? locked : shortfallText(buildCost(t), stock);
     }
 
-    /** As {@link #whyNotBuild(Site, BuildingType)} with {@code stock} to spend. */
-    public static String whyNotBuild(Map<Resource, Double> stock, BuildingType t) { return shortfallText(buildCost(t), stock); }
+    public static String whyNotUpgrade(World w, Site s, Building b) {
+        // Only the spaceport's stages wait for research; what else a colony has, it can improve.
+        boolean stage = b.type == BuildingType.SPACEPORT && b.level >= 1 && b.level < MAX_LEVEL && !b.isUnderConstruction();
+        String locked = stage ? Unlocks.whyNot(w, b.type, b.level + 1) : null;
+        return locked != null ? locked : whyNotUpgrade(s, b);
+    }
 
-    public static String whyNotUpgrade(Site s, Building b) {
+    /** As above, the price and state alone. */
+    static String whyNotUpgrade(Site s, Building b) {
+        if (b.type == BuildingType.LANDING_PAD) return "Build a spaceport instead";
         if (b.level == 0 || b.isUnderConstruction()) return "Under construction";
         if (b.level >= MAX_LEVEL) return "Already level " + MAX_LEVEL;
         if (!b.enabled) return "Damaged: repair it first";
@@ -89,12 +108,12 @@ public final class Construction {
         return b.isUnderConstruction() ? "Under construction: cancel it instead" : null;
     }
 
-    /** As {@link #whyNotDemolish(Building)}, and a shipyard can't go while a ship is on it. */
+    /** As {@link #whyNotDemolish(Building)}, and a spaceport can't go while a ship is on it. */
     public static String whyNotDemolish(World w, Site s, Building b) {
         String why = whyNotDemolish(b);
         if (why != null) return why;
-        Ship onYard = b.type == BuildingType.SHIPYARD ? ShipYards.building(w, s, b) : null;
-        return onYard != null ? "Shipyard is building " + onYard.name + ": finish or cancel it first" : null;
+        Ship onYard = b.type == BuildingType.SPACEPORT ? ShipYards.building(w, s, b) : null;
+        return onYard != null ? "The spaceport is building " + onYard.name + ": finish or cancel it first" : null;
     }
 
     /**
@@ -111,7 +130,11 @@ public final class Construction {
             case REFINERY, FURNACE -> {
                 if (lastOf(s, b, EnumSet.of(BuildingType.REFINERY, BuildingType.FURNACE)))
                     out.add("This is your only source of METAL.");
-                if (last && b.type == BuildingType.REFINERY) out.add("This is your only source of WATER.");
+                if (last && b.type == BuildingType.REFINERY && lastOf(s, b, EnumSet.of(BuildingType.WATER_PUMP)))
+                    out.add("This is your only source of WATER.");
+            }
+            case WATER_PUMP -> {
+                if (last) out.add(lastOf(s, b, EnumSet.of(BuildingType.REFINERY)) ? "This is your only source of WATER." : "This is your only water pump.");
             }
             case FACTORY -> { if (last) out.add("This is your only source of COMPONENTS."); }
             case FARM -> { if (last) out.add("This is your only working farm."); }

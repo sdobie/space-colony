@@ -1,7 +1,6 @@
 package spacecolony.sim;
 
 import org.junit.jupiter.api.Test;
-import spacecolony.world.WorldGenerator;
 import spacecolony.sim.commands.*;
 import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
@@ -9,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class DeterminismTest {
     @Test
     void advance_incrementsTick() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Simulator sim = new Simulator();
         long before = w.tick;
         sim.advance(w);
@@ -18,7 +17,7 @@ class DeterminismTest {
 
     @Test
     void advance100_endsAtTick100() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Simulator sim = new Simulator();
         for (int i = 0; i < 100; i++) sim.advance(w);
         assertEquals(100, w.tick);
@@ -26,8 +25,8 @@ class DeterminismTest {
 
     @Test
     void fullEndToEnd_determinism() {
-        World a = spacecolony.world.WorldGenerator.generate(7777L);
-        World b = spacecolony.world.WorldGenerator.generate(7777L);
+        World a = Worlds.established(7777L);
+        World b = Worlds.established(7777L);
         Simulator s1 = new Simulator();
         Simulator s2 = new Simulator();
         // Same command stream into both sims at same ticks.
@@ -53,8 +52,8 @@ class DeterminismTest {
 
     @Test
     void techWiring_stillDeterministic() {
-        World a = spacecolony.world.WorldGenerator.generate(7777L);
-        World b = spacecolony.world.WorldGenerator.generate(7777L);
+        World a = Worlds.established(7777L);
+        World b = Worlds.established(7777L);
         Simulator s1 = new Simulator();
         Simulator s2 = new Simulator();
         s1.enqueue(new spacecolony.sim.commands.QueueResearchCommand("basic-mining"));
@@ -73,8 +72,8 @@ class DeterminismTest {
     /** Plan 8: construction survives a save/load mid-way and replays identically. */
     @Test
     void construction_saveLoadReplay() throws Exception {
-        World a = WorldGenerator.generate(7777L);
-        World b = WorldGenerator.generate(7777L);
+        World a = Worlds.established(7777L);
+        World b = Worlds.established(7777L);
         Simulator s1 = new Simulator();
         Simulator s2 = new Simulator();
         for (int t = 0; t < 300; t++) {
@@ -91,8 +90,8 @@ class DeterminismTest {
     /** Plan 9: an explorer surveying Mars and hopping on replays identically across a save/load. */
     @Test
     void explorer_saveLoadReplay() throws Exception {
-        World a = WorldGenerator.generate(12345L);
-        World b = WorldGenerator.generate(12345L);
+        World a = Worlds.established(12345L);
+        World b = Worlds.established(12345L);
         Simulator s1 = new Simulator();
         Simulator s2 = new Simulator();
         for (int t = 0; t < 200; t++) {

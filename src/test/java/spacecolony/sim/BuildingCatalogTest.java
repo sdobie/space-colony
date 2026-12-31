@@ -19,9 +19,9 @@ class BuildingCatalogTest {
     }
 
     @Test
-    void onlyPowerPlantsDrawNoPower_andElectrolysisDrawsDouble() {
+    void powerPlantsAndLandingPadsDrawNoPower_andElectrolysisDrawsDouble() {
         for (BuildingSpec s : BuildingCatalog.all())
-            assertEquals(s.type() == BuildingType.POWER_PLANT ? 0.0 : s.type() == BuildingType.ELECTROLYZER ? 4.0 : 2.0,
+            assertEquals(s.type() == BuildingType.POWER_PLANT || s.type() == BuildingType.LANDING_PAD ? 0.0 : s.type() == BuildingType.ELECTROLYZER ? 4.0 : 2.0,
                 s.powerDrawPerLevel(), s.type().name());
     }
 
@@ -34,7 +34,7 @@ class BuildingCatalogTest {
         assertTrue(farm.contains(new Rate(Resource.BIOMASS, 0.3, Kind.OUTPUT)));
         assertTrue(farm.contains(new Rate(Resource.BIOMASS, 2.5, Kind.YIELD_OUTPUT)));
         var mine = BuildingCatalog.get(BuildingType.MINE).rates();
-        assertTrue(mine.contains(new Rate(Resource.ORE, 2.0, Kind.YIELD_OUTPUT)));
+        assertTrue(mine.contains(new Rate(Resource.ORE, 3.0, Kind.YIELD_OUTPUT)));
         assertTrue(mine.contains(new Rate(Resource.SILICATE, 1.0, Kind.YIELD_OUTPUT)));
     }
 }

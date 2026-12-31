@@ -2,12 +2,11 @@ package spacecolony.sim;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import spacecolony.world.WorldGenerator;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Plan 9 §3.3: a body's survey is its average and best yield per ground resource. */
 class ResourceSurveyTest {
-    private static final World W = WorldGenerator.generate(42L);
+    private static final World W = Worlds.established(42L);
 
     @Test void earth_listsRockyResourcesBestFirst() {
         List<ResourceSurvey.Entry> e = ResourceSurvey.of(W.findBody("earth"));

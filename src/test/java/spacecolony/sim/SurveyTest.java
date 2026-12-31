@@ -6,7 +6,6 @@ import org.junit.jupiter.api.Test;
 import spacecolony.sim.commands.BuildShipCommand;
 import spacecolony.sim.commands.BuildSiteCommand;
 import spacecolony.sim.commands.DispatchShipCommand;
-import spacecolony.world.WorldGenerator;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Plan 9 §3.2: which bodies are surveyed, and when. */
@@ -18,7 +17,7 @@ class SurveyTest {
     }
 
     @Test void newWorld_onlyEarthSurveyed_noEvent() {
-        World w = WorldGenerator.generate(42L);
+        World w = Worlds.established(42L);
         assertEquals(List.of("earth"), List.copyOf(w.surveyedBodies));
         assertTrue(w.isSurveyed("earth"));
         assertFalse(w.isSurveyed("mars"));
@@ -26,7 +25,7 @@ class SurveyTest {
     }
 
     @Test void survey_emitsOnceWithBestSpots() {
-        World w = WorldGenerator.generate(42L);
+        World w = Worlds.established(42L);
         assertTrue(w.survey("mars", "Scout-1"));
         assertFalse(w.survey("mars", "Scout-1"));
         assertFalse(w.survey("pluto", "Scout-1"));
@@ -59,7 +58,7 @@ class SurveyTest {
     }
 
     @Test void colonizer_inOrbit_doesNotSurvey_butFoundingDoes() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         w.findSite(HUB).stockpile.put(Resource.HYDROGEN, 1_000.0);
         Simulator sim = new Simulator();
         sim.enqueue(new BuildShipCommand("c1", "Ark", ShipClass.COLONIZER, HUB));

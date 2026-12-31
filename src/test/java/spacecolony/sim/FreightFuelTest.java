@@ -2,12 +2,11 @@ package spacecolony.sim;
 
 import org.junit.jupiter.api.Test;
 import spacecolony.sim.phases.TransitPhase;
-import spacecolony.world.WorldGenerator;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Plan 13 §2.1: haulers and tankers burn half; colonizers and explorers burn what they always did. */
 class FreightFuelTest {
-    private final World w = WorldGenerator.generate(1L);
+    private final World w = Worlds.established(1L);
 
     /** The trip formula before Plan 13. */
     private double standard(ShipClass c, double cargo, long t0, long t1) {

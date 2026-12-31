@@ -33,7 +33,7 @@ class ColonyMapTest {
             String body = seed % 2 == 0 ? "earth" : "mars";
             World w = new World(seed);
             Site s = new Site("s" + seed, "S", body, 0, 0, 100);
-            for (BuildingType t : BuildingType.values()) assertNotNull(Placement.place(w, s, t), t + " at seed " + seed);
+            for (BuildingType t : BuildingType.values()) if (t != BuildingType.WATER_PUMP || s.bodyId.equals("earth")) assertNotNull(Placement.place(w, s, t), t + " at seed " + seed);
             for (int i = 0; i < 4; i++) assertNotNull(Placement.place(w, s, BuildingType.MINE), "mine " + i + " at seed " + seed);
         }
     }

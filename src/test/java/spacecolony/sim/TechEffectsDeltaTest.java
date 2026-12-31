@@ -46,9 +46,9 @@ class TechEffectsDeltaTest {
     }
 
     @Test
-    void everyCatalogTech_hasAtLeastOneDelta() {
+    void everyCatalogTech_changesANumberOrUnlocksABuilding() {
         for (Tech tech : TechCatalog.all())
-            assertFalse(TechEffects.deltas(new TechState(), tech.id()).isEmpty(), tech.id());
+            assertTrue(!TechEffects.deltas(new TechState(), tech.id()).isEmpty() || !Unlocks.openedBy(tech.id()).isEmpty(), tech.id());
     }
 
     @Test

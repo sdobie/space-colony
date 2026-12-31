@@ -8,7 +8,9 @@ public record Footprint(int w, int d) {
             case FURNACE -> new Footprint(3, 2);
             case FARM -> new Footprint(4, 4);
             case FACTORY -> new Footprint(4, 3);
-            case SHIPYARD -> new Footprint(6, 5);
+            case SPACEPORT -> new Footprint(8, 8);
+            case WATER_PUMP -> new Footprint(2, 3);
+            case LANDING_PAD -> new Footprint(4, 4);
         };
     }
 

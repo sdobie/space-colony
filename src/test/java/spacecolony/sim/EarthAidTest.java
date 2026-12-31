@@ -4,7 +4,6 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import spacecolony.save.SaveFile;
-import spacecolony.world.WorldGenerator;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Plan 14 §3: Earth Hub's one emergency shipment. */
@@ -14,7 +13,7 @@ class EarthAidTest {
     private final Simulator sim = new Simulator();
 
     @BeforeEach void strand() {
-        w = WorldGenerator.generate(1L);
+        w = Worlds.established(1L);
         w.randomEventsEnabled = false;
         hub = w.findSite("site-earth-hub");
         empty();
@@ -95,7 +94,7 @@ class EarthAidTest {
     @Test void stuckAgain_withBuildingsToScrap_saysSo() {
         days(10);
         empty();
-        hub.addBuilding(new Building(BuildingType.SHIPYARD, 1)); // refunds 25 METAL, 10 COMPONENTS: a furnace
+        hub.addBuilding(new Building(BuildingType.SPACEPORT, 1)); // refunds 25 METAL, 10 COMPONENTS: a furnace
         days(5);
         assertEquals(hub.name + " is stuck again, and Earth can't send more. Demolishing buildings for their refunds"
             + " could pay for a new one.", messages(EventKind.COLONY_STUCK).get(1));

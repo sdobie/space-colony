@@ -31,6 +31,7 @@ import spacecolony.sim.Fuels;
 import spacecolony.sim.Resource;
 import spacecolony.sim.ResourceSurvey;
 import spacecolony.sim.ShipClass;
+import spacecolony.sim.Workforce;
 import spacecolony.sim.World;
 import spacecolony.sim.Ship;
 import spacecolony.sim.ShipState;
@@ -180,6 +181,10 @@ public class DetailPanel extends JPanel {
         }
         addLabel(capBreakdown(cap), UiColors.FOREGROUND_DIM)
             .setToolTipText("Pop cap = (site base + 100 per enabled habitat level) × colony management techs");
+        int jobs = Workforce.jobsAt(s);
+        if (jobs > 0) addLabel("Workers: " + Math.min(s.population, jobs) + " of " + jobs + " jobs filled",
+                s.population < jobs ? UiColors.WARNING : UiColors.FOREGROUND_DIM)
+            .setToolTipText("Everyone works. A building short of people runs that much slower: grow the colony, or pick who goes first on a building's card.");
         addLabel(moraleLine(s.morale, TechEffects.moraleCeiling(tech)), moraleColor(s.morale));
         String dust = dustLine(s);
         if (dust != null) addLabel(dust, UiColors.WARNING)
@@ -208,8 +213,10 @@ public class DetailPanel extends JPanel {
                 techNote(b.type, tech).trim(), progressFraction(w, s, b), progressColor(b)));
         }
         content.add(Box.createVerticalStrut(8));
-        boolean hasShipyard = s.buildings.stream().anyMatch(b -> b.type == BuildingType.SHIPYARD && b.isOperational());
-        if (hasShipyard) {
+        boolean canBuildShips = s.buildings.stream().anyMatch(spacecolony.sim.ShipYards::canBuild);
+        if (engine.world().chapter == spacecolony.sim.Road.Chapter.REACHING && canBuildShips) {
+            content.add(RoadCard.launchButton(engine));
+        } else if (canBuildShips) {
             JButton ship = new JButton("Build ship...");
             ship.setName(TARGET_BUILD_SHIP);
             ship.addActionListener(e -> spacecolony.ui.dialogs.BuildShipDialog.show(this, engine, s.id));
@@ -375,29 +382,32 @@ public class DetailPanel extends JPanel {
         content.add(cancel);
     }
 
-    /** "Under construction at Earth Hub (Shipyard L1): 12 days left", or paused when the yard is damaged. */
+    /** "Under construction at Earth Hub (Spaceport L3): 12 days left", or paused when the yard is damaged. */
     static String underConstructionText(World w, Ship s) {
         Site at = w.findSite(s.currentSiteId);
         Building yard = spacecolony.sim.ShipYards.yardOf(w, s);
-        String where = (at != null ? at.name : s.currentSiteId) + (yard != null ? " (Shipyard L" + yard.level + ")" : "");
+        String where = (at != null ? at.name : s.currentSiteId) + (yard != null ? " (Spaceport L" + yard.level + ")" : "");
         if (yard == null || !yard.isOperational())
-            return "Under construction at " + where + ": paused, the shipyard is damaged";
+            return "Under construction at " + where + ": paused, the spaceport is damaged";
         return "Under construction at " + where + ": " + spacecolony.sim.ShipYards.daysLeftText(w, s);
     }
 
     /**
      * A building row's text with its progress note (Plan 10 §6.1): a lab adds the tech under
-     * research, a shipyard says what it's building.
+     * research, a spaceport says what it's building.
      */
     static String rowText(World w, Site s, Building b, String base) {
-        if (b.level == 0 || !b.enabled && b.type != BuildingType.SHIPYARD) return base;
+        if (b.level == 0 || !b.enabled && b.type != BuildingType.SPACEPORT) return base;
         return switch (b.type) {
             case RESEARCH_LAB -> base + " · " + researchNote(w);
-            case SHIPYARD -> {
+            case SPACEPORT -> {
                 Ship ship = spacecolony.sim.ShipYards.building(w, s, b);
                 String name = BuildingCatalog.displayName(b.type) + " L" + b.level;
                 String upgrading = b.isUnderConstruction() && b.enabled ? "  (upgrading, " + b.daysLeft + " d)" : "";
-                if (ship == null) yield b.enabled ? "  " + name + "   idle" + upgrading : base;
+                if (b.level < Construction.SPACEPORT_READY) yield b.enabled ? "  Spaceport, stage " + b.level + " of "
+                    + Construction.SPACEPORT_READY + upgrading : base;
+                if (ship == null) yield b.enabled ? "  " + name + "   "
+                    + (spacecolony.sim.Road.spaceOpen(w) ? "idle" : "ready to launch") + upgrading : base;
                 if (!b.enabled) yield "  " + name + "   paused: damaged (" + ship.name + ")";
                 yield "  " + name + "   building " + ship.name + ", " + spacecolony.sim.ShipYards.daysLeftText(w, ship) + upgrading;
             }
@@ -421,7 +431,7 @@ public class DetailPanel extends JPanel {
         }
         if (b.level == 0) return null;
         return switch (b.type) {
-            case SHIPYARD -> {
+            case SPACEPORT -> {
                 Ship ship = spacecolony.sim.ShipYards.building(w, s, b);
                 yield ship == null ? null : spacecolony.sim.ShipYards.progress(ship);
             }
@@ -521,6 +531,13 @@ public class DetailPanel extends JPanel {
             JTextArea state = wrappingText(words, buildingColor(b, o), null);
             state.setAlignmentX(LEFT_ALIGNMENT);
             card.add(state);
+        }
+        Workforce.Crew crew = Workforce.crewOf(s, b);
+        if (crew.wanted() > 0) {
+            JLabel people = new JLabel("Workers " + crew.have() + " of " + crew.wanted());
+            people.setForeground(crew.share() < 1 ? UiColors.WARNING : UiColors.FOREGROUND_DIM);
+            people.setAlignmentX(LEFT_ALIGNMENT);
+            card.add(people);
         }
         for (BuildingMenu.Action a : BuildingMenu.actions(engine, s, b, () -> this)) {
             card.add(Box.createVerticalStrut(4));
@@ -636,7 +653,7 @@ public class DetailPanel extends JPanel {
         if (o == null) return "";
         String made = switch (b.type) {
             case HABITAT -> "+" + BuildingCatalog.HABITAT_CAP * b.level + " cap";
-            case SHIPYARD -> "builds ships";
+            case SPACEPORT -> "builds ships";
             case RESEARCH_LAB -> String.format("+%.1f research",
                 b.level * BuildingCatalog.LAB_POINTS * TechEffects.researchLabMultiplier(tech));
             default -> {

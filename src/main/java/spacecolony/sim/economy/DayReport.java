@@ -14,6 +14,8 @@ public final class DayReport {
     public double powerMade;
     public double powerUsed;
     public double powerFactor = 1.0;
+    /** People the working buildings want, and how many they have (Plan 16). */
+    public int jobs, workers;
     /** True for a dry run (shown after a load, before the first tick). */
     public boolean estimate;
 

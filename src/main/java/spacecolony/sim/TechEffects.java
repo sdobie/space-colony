@@ -7,7 +7,7 @@ import java.util.function.ToDoubleFunction;
 
 /**
  * Static multipliers consulted by each sim phase to apply tech-tree effects.
- * Plan 4 wires all 17 v1 techs (see TechCatalog) into sim behaviour here.
+ * Plan 4 wires the 17 v1 techs (see TechCatalog) into sim behaviour here.
  *
  * Each tech composes multiplicatively. With no techs researched, every multiplier
  * returns 1.0 (or false for booleans). Methods are intentionally explicit — no

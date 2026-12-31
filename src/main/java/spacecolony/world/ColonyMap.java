@@ -91,6 +91,24 @@ public final class ColonyMap {
         return false;
     }
 
+    /** Ore tiles within {@code reach} tiles of a plot. */
+    public int oreCount(int x, int z, int w, int d, int reach) {
+        int n = 0;
+        for (int i = x - reach; i < x + w + reach; i++) for (int k = z - reach; k < z + d + reach; k++) if (ore(i, k)) n++;
+        return n;
+    }
+
+    /** Whether open water lies within {@code reach} tiles of a plot. */
+    public boolean waterWithin(int x, int z, int w, int d, int reach) {
+        if (!living) return false;
+        for (int i = x - reach; i < x + w + reach; i++) for (int k = z - reach; k < z + d + reach; k++)
+            if (water(i, k)) return true;
+        return false;
+    }
+
+    /** Whether there is any open water here at all. */
+    public boolean hasWater() { return living; }
+
     public static boolean inSquare(int x, int z) {
         return x >= SQUARE && z >= SQUARE && x < SQUARE + SQUARE_SIZE && z < SQUARE + SQUARE_SIZE;
     }

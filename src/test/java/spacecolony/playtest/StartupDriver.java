@@ -29,10 +29,9 @@ import spacecolony.SpaceColonyApp;
 import spacecolony.engine.Engine;
 import spacecolony.options.OptionsStore;
 import spacecolony.save.SaveSlots;
-import spacecolony.sim.Resource;
-import spacecolony.sim.ShipClass;
+import spacecolony.sim.BuildingType;
+import spacecolony.sim.Road;
 import spacecolony.tutorial.TutorialScript;
-import spacecolony.ui.ColonyListPanel;
 import spacecolony.ui.SpaceColonyFrame;
 import spacecolony.ui.startup.SplashWindow;
 import spacecolony.ui.startup.TitleScreen;
@@ -104,115 +103,57 @@ public class StartupDriver {
         click(button(frame.getLayeredPane(), "Next step"));
 
         expectStep(frame, 2);
-        tutorialShot(frame, 2, "start-clock");
-        click(target(frame, TutorialScript.T_X1));
-
-        expectStep(frame, 3);
-        tutorialShot(frame, 3, "select-hub");
-        click(target(frame, TutorialScript.T_HUB_CARD));
-
-        expectStep(frame, 4);
-        tutorialShot(frame, 4, "read-dock");
+        tutorialShot(frame, 2, "road");
         click(button(frame.getLayeredPane(), "Next step"));
 
-        expectStep(frame, 5);
-        tutorialShot(frame, 5, "build-lab");
-        click(target(frame, TutorialScript.T_BUILD_LAB));
-        Thread.sleep(300);
-        // Try spots across the view until one is clear ground.
-        spacecolony.ui.colony.ColonyViewPanel land = frame.centerView().colonyView();
-        for (int i = 1; i < 60 && frame.engine().queuedCommands().isEmpty() && frame.engine().world()
-                .findSite(TutorialScript.HUB).buildings.size() == 5; i++) {
-            java.awt.Point at = new java.awt.Point(land.getWidth() * (2 + i % 7) / 10, land.getHeight() * (3 + i % 5) / 10);
-            onEdt(() -> {
-                for (int id : new int[] {java.awt.event.MouseEvent.MOUSE_PRESSED, java.awt.event.MouseEvent.MOUSE_RELEASED})
-                    land.dispatchEvent(new java.awt.event.MouseEvent(land, id, System.currentTimeMillis(), 0, at.x, at.y, 1,
-                        false, java.awt.event.MouseEvent.BUTTON1));
-            });
-        }
+        expectStep(frame, 3);
+        tutorialShot(frame, 3, "start-clock");
+        click(target(frame, TutorialScript.T_X1));
 
-        expectStep(frame, 6);
-        tutorialShot(frame, 6, "research");
+        place(frame, 4, "build-pump", BuildingType.WATER_PUMP);
+        place(frame, 5, "build-farm", BuildingType.FARM);
+        place(frame, 6, "build-power", BuildingType.POWER_PLANT);
+
+        expectStep(frame, 7);
+        tutorialShot(frame, 7, "select-hub");
+        click(target(frame, TutorialScript.T_HUB_CARD));
+
+        expectStep(frame, 8);
+        tutorialShot(frame, 8, "read-dock");
+        click(button(frame.getLayeredPane(), "Next step"));
+
+        place(frame, 9, "build-habitat", BuildingType.HABITAT);
+        expectStep(frame, 10);
+        tutorialShot(frame, 10, "foothold");
+        click(target(frame, TutorialScript.T_X16));
+        // Chapter 1 takes about three weeks; run the clock out of sight rather than wait.
+        onEdt(() -> {
+            for (int i = 0; i < 90 && engine.world().chapter == Road.Chapter.FOOTHOLD; i++) engine.advanceSilently(1);
+        });
+
+        place(frame, 11, "build-mine", BuildingType.MINE);
+        place(frame, 12, "build-lab", BuildingType.RESEARCH_LAB);
+
+        expectStep(frame, 13);
+        tutorialShot(frame, 13, "research");
         click(target(frame, TutorialScript.T_TECH));
         JDialog tech = waitForDialog("Tech Tree");
         if (tech != null) {
-            click(find(tech, JLabel.class, l -> l.getText() != null && l.getText().startsWith("Basic Mining")));
+            click(find(tech, JLabel.class, l -> l.getText() != null && l.getText().startsWith("Metalworking")));
             // Queueing a tech closes the modal.
             waitFor(() -> !tech.isShowing(), 2000);
             check("queueing research closes the Tech modal", !tech.isShowing());
         }
 
-        expectStep(frame, 7);
-        tutorialShot(frame, 7, "build-colonizer");
-        click(target(frame, TutorialScript.T_BUILD_SHIP));
-        JDialog ship = waitForDialog("Build ship");
-        if (ship != null) {
-            onEdt(() -> {
-                List<JTextField> fields = findAll(ship, JTextField.class);
-                fields.get(0).setText("c1");
-                fields.get(1).setText("Ark");
-                find(ship, JComboBox.class, c -> true).setSelectedItem(ShipClass.COLONIZER);
-            });
-            click(button(ship, "OK"));
-        }
-
-        expectStep(frame, 8);
-        tutorialShot(frame, 8, "wait-colonizer");
-        // The colonizer takes 40 days; run the clock out of sight rather than wait at 1×.
-        onEdt(() -> {
-            for (int i = 0; i < 60 && engine.world().findShip("c1") != null
-                    && engine.world().findShip("c1").state == spacecolony.sim.ShipState.BUILDING; i++)
-                engine.advanceSilently(1);
-        });
-        expectStep(frame, 9);
-        waitFor(() -> target(frame, ColonyListPanel.cardName("c1")) != null, 3000);
-        click(target(frame, ColonyListPanel.cardName("c1")));
-        tutorialShot(frame, 9, "dispatch");
-        click(target(frame, TutorialScript.T_DISPATCH));
-        JDialog dispatch = waitForDialog("Dispatch");
-        if (dispatch != null) {
-            onEdt(() -> {
-                find(dispatch, JComboBox.class, c -> true).setSelectedItem("Mars (unsettled)");
-                setFieldAfterLabel(dispatch, Resource.FOOD + ":", "40");
-                setFieldAfterLabel(dispatch, Resource.WATER + ":", "40");
-            });
-            click(button(dispatch, "OK"));
-        }
-
-        // Mars is only days away in this seed, so at 1× the colonizer can arrive before the
-        // driver sees step 9; the script then moves straight on, which is what a player gets too.
-        waitFor(() -> stepNumber(frame) >= 10, 6000);
-        check("tutorial moves past dispatch", stepNumber(frame) >= 10);
-        if (stepNumber(frame) == 10) {
-            tutorialShot(frame, 10, "fast-forward");
-            click(target(frame, TutorialScript.T_X16));
-        }
-        // Shorten the flight: silent ticks until the colonizer is in orbit.
-        onEdt(() -> {
-            for (int i = 0; i < 2000 && engine.world().findShip("c1").orbitingBodyId == null; i++) engine.advanceSilently(1);
-        });
-        check("colonizer reaches Mars orbit", "mars".equals(engine.world().findShip("c1").orbitingBodyId));
-
-        expectStep(frame, 11);
-        waitFor(() -> target(frame, TutorialScript.T_FOUND_COLONY) != null, 3000);
-        tutorialShot(frame, 11, "found-colony");
-        click(target(frame, TutorialScript.T_FOUND_COLONY));
-        waitFor(() -> target(frame, TutorialScript.T_SPHERE) != null, 3000);
-        click(target(frame, TutorialScript.T_SPHERE));
-        JDialog place = waitForDialog("Place site");
-        if (place != null) click(button(place, "OK"));
-
-        expectStep(frame, 12);
-        tutorialShot(frame, 12, "goals");
+        expectStep(frame, 14);
+        tutorialShot(frame, 14, "goals");
         click(target(frame, TutorialScript.T_GOALS));
         JDialog goals = waitForDialog("Goals");
         if (goals != null) click(button(goals, "Close"));
         click(button(frame.getLayeredPane(), "Next step"));
 
-        expectStep(frame, 13);
-        tutorialShot(frame, 13, "finish");
-        check("a colony stands on Mars",
-            !engine.world().findBody("mars").sites.isEmpty());
+        expectStep(frame, 15);
+        tutorialShot(frame, 15, "finish");
 
         // Step 4: Keep playing, then Save As works.
         click(button(frame.getLayeredPane(), "Keep playing"));
@@ -245,6 +186,26 @@ public class StartupDriver {
     }
 
     // ---- tutorial helpers ----
+
+    /** One "place this building" step: the bar's button, then clicks round the view until a spot takes it. */
+    static void place(SpaceColonyFrame frame, int step, String id, BuildingType type) throws Exception {
+        expectStep(frame, step);
+        tutorialShot(frame, step, id);
+        click(target(frame, TutorialScript.T_BUILD + type));
+        Thread.sleep(300);
+        spacecolony.ui.colony.ColonyViewPanel land = frame.centerView().colonyView();
+        for (int i = 0; i < 2400 && stepNumber(frame) == step; i++) {
+            Point at = new Point(land.getWidth() * (3 + i * 7 % 54) / 60, land.getHeight() * (8 + i * 11 % 40) / 60);
+            boolean[] ordered = new boolean[1];
+            onEdt(() -> {
+                for (int e : new int[] {java.awt.event.MouseEvent.MOUSE_PRESSED, java.awt.event.MouseEvent.MOUSE_RELEASED})
+                    land.dispatchEvent(new java.awt.event.MouseEvent(land, e, System.currentTimeMillis(), 0, at.x, at.y, 1,
+                        false, java.awt.event.MouseEvent.BUTTON1));
+                ordered[0] = !frame.engine().queuedCommands().isEmpty();
+            });
+            if (ordered[0]) { waitFor(() -> stepNumber(frame) != step, 6000); break; }
+        }
+    }
 
     static void expectStep(SpaceColonyFrame f, int n) throws Exception {
         waitFor(() -> ("Step " + n + " of " + spacecolony.tutorial.TutorialScript.steps().size()).equals(stepHeader(f)), 4000);

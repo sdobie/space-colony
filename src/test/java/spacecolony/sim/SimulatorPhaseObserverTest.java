@@ -5,13 +5,12 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import spacecolony.save.SaveFile;
 import spacecolony.sim.commands.QueueResearchCommand;
-import spacecolony.world.WorldGenerator;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SimulatorPhaseObserverTest {
     @Test
     void observer_seesEightPhasesInOrder() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Simulator sim = new Simulator();
         List<SimPhase> seen = new ArrayList<>();
         List<Long> ticks = new ArrayList<>();
@@ -23,7 +22,7 @@ class SimulatorPhaseObserverTest {
 
     @Test
     void observer_doesNotChangeOutcome() {
-        World a = WorldGenerator.generate(9L), b = WorldGenerator.generate(9L);
+        World a = Worlds.established(9L), b = Worlds.established(9L);
         Simulator sa = new Simulator(), sb = new Simulator();
         sb.setPhaseObserver((t, p, n) -> {});
         for (int i = 0; i < 500; i++) { sa.advance(a); sb.advance(b); }

@@ -5,7 +5,6 @@ import java.util.Iterator;
 import org.junit.jupiter.api.Test;
 import spacecolony.save.SaveFile;
 import spacecolony.sim.commands.SetRandomEventsCommand;
-import spacecolony.world.WorldGenerator;
 import static org.junit.jupiter.api.Assertions.*;
 
 class RandomEventsSwitchTest {
@@ -29,17 +28,17 @@ class RandomEventsSwitchTest {
     }
 
     @Test void on_byDefault_rollsEvents() {
-        assertTrue(randomEvents(WorldGenerator.generate(1L), 5_000) > 0);
+        assertTrue(randomEvents(Worlds.established(1L), 5_000) > 0);
     }
 
     @Test void off_rollsNone() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         w.randomEventsEnabled = false;
         assertEquals(0, randomEvents(w, 5_000));
     }
 
     @Test void command_turnsThemBackOn() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         w.randomEventsEnabled = false;
         Simulator sim = new Simulator();
         sim.enqueue(new SetRandomEventsCommand(true));
@@ -48,7 +47,7 @@ class RandomEventsSwitchTest {
     }
 
     @Test void off_isDeterministic() {
-        World a = WorldGenerator.generate(3L), b = WorldGenerator.generate(3L);
+        World a = Worlds.established(3L), b = Worlds.established(3L);
         a.randomEventsEnabled = false;
         b.randomEventsEnabled = false;
         Simulator sa = new Simulator(), sb = new Simulator();

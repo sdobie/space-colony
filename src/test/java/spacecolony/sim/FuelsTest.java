@@ -8,7 +8,6 @@ import spacecolony.sim.commands.DispatchShipCommand;
 import spacecolony.sim.commands.RetireShipCommand;
 import spacecolony.sim.phases.CommandPhase;
 import spacecolony.sim.phases.TransitPhase;
-import spacecolony.world.WorldGenerator;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Plan 10 §4: hydrogen and synfuel, burned by fuel value, hydrogen first. */
@@ -16,7 +15,7 @@ class FuelsTest {
     private static final String HUB = "site-earth-hub";
 
     private static World world(double hydrogen, double synfuel) {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         w.findBody("mars").sites.add(new Site("site-mars-1", "Mars 1", "mars", 0, 0, 100));
         Site hub = w.findSite(HUB);
         hub.stockpile.put(Resource.HYDROGEN, hydrogen);
@@ -101,7 +100,7 @@ class FuelsTest {
     }
 
     @Test void explorerTank_fillsToHundredValue_withSynfuel() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         w.findBody("mars").sites.add(new Site("site-mars-1", "Mars 1", "mars", 0, 0, 100));
         Site hub = w.findSite(HUB);
         hub.stockpile.put(Resource.HYDROGEN, 0.0);

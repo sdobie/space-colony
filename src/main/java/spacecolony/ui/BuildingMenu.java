@@ -17,15 +17,17 @@ import spacecolony.sim.BuildingCatalog;
 import spacecolony.sim.Construction;
 import spacecolony.sim.Resource;
 import spacecolony.sim.Site;
+import spacecolony.sim.Workforce;
 import spacecolony.sim.commands.CancelConstructionCommand;
 import spacecolony.sim.commands.DemolishBuildingCommand;
 import spacecolony.sim.commands.RepairBuildingCommand;
+import spacecolony.sim.commands.SetPriorityCommand;
 import spacecolony.sim.commands.UpgradeBuildingCommand;
 import spacecolony.sim.economy.BuildForecast;
 
 /**
- * What can be done to a building (Plan 8 §5.2): Upgrade, Repair, Cancel construction and
- * Demolish, each with its cost or refund. They fill the menu behind each building row's ⋯ button
+ * What can be done to a building (Plan 8 §5.2): Upgrade, Repair, Cancel construction,
+ * who gets workers first, and Demolish, each with its cost or refund. They fill the menu behind each building row's ⋯ button
  * and the selected building's card. Those that can't be used now are disabled, with the reason as
  * their tooltip.
  */
@@ -34,6 +36,8 @@ public final class BuildingMenu {
     public static final String REPAIR = "building.repair";
     public static final String CANCEL = "building.cancel";
     public static final String DEMOLISH = "building.demolish";
+
+    public static final String PRIORITY = "building.priority";
 
     /** Asks before demolishing; tests replace it. */
     static BiPredicate<Component, String> confirm = (parent, message) ->
@@ -67,7 +71,7 @@ public final class BuildingMenu {
         if (b.level >= 1 && !b.isUnderConstruction()) {
             String text = b.level >= Construction.MAX_LEVEL ? "Upgrade"
                 : "Upgrade to L" + (b.level + 1) + " · " + Construction.upgradeCost(b.type, b.level + 1).describe();
-            String why = Construction.whyNotUpgrade(s, b);
+            String why = Construction.whyNotUpgrade(engine.world(), s, b);
             out.add(new Action(UPGRADE, text, why, why == null ? upgradePreview(engine, s, b) : null,
                 () -> engine.enqueue(new UpgradeBuildingCommand(s.id, b.id))));
         }
@@ -81,6 +85,12 @@ public final class BuildingMenu {
                 () -> engine.enqueue(new CancelConstructionCommand(s.id, b.id))));
         } else {
             Map<Resource, Double> refund = Construction.demolishRefund(b);
+            if (Workforce.jobs(b.type, b.level) > 0) {
+                Workforce.Priority next = b.priority.next();
+                out.add(new Action(PRIORITY, "Workers: " + b.priority.label() + " · change to " + next.label(), null,
+                    "When people are short, buildings set to First get theirs before Normal, and Last goes without",
+                    () -> engine.enqueue(new SetPriorityCommand(s.id, b.id, next))));
+            }
             out.add(new Action(DEMOLISH, "Demolish… · refund " + BuildCost.describe(refund),
                 Construction.whyNotDemolish(engine.world(), s, b), null, () -> {
                     String msg = "Demolish " + name + " L" + b.level + " at " + s.name + "?\nRefund: "

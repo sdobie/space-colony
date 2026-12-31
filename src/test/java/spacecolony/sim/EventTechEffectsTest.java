@@ -3,7 +3,6 @@ package spacecolony.sim;
 import java.util.Random;
 import org.junit.jupiter.api.Test;
 import spacecolony.sim.phases.EventPhase;
-import spacecolony.world.WorldGenerator;
 import static org.junit.jupiter.api.Assertions.*;
 
 class EventTechEffectsTest {
@@ -26,7 +25,7 @@ class EventTechEffectsTest {
     }
 
     private static int applyDisease(boolean medicine) {
-        World w = WorldGenerator.generate(42L);
+        World w = Worlds.established(42L);
         if (medicine) w.tech.researched.add("medicine");
         Site s = w.findSite("site-earth-hub");
         s.population = 1000; // large so /10 dominates the rounding
@@ -36,7 +35,7 @@ class EventTechEffectsTest {
     }
 
     private static double moraleHitFromDisease(boolean medicine) {
-        World w = WorldGenerator.generate(42L);
+        World w = Worlds.established(42L);
         if (medicine) w.tech.researched.add("medicine");
         Site s = w.findSite("site-earth-hub");
         s.population = 1000;

@@ -45,7 +45,9 @@ public final class BuildingModels {
             case FURNACE -> furnace(level);
             case FACTORY -> factory(level);
             case POWER_PLANT -> solar(level);
-            case SHIPYARD -> shipyard(level);
+            case SPACEPORT -> spaceport(level);
+            case WATER_PUMP -> pump(level);
+            case LANDING_PAD -> landingPad();
             case RESEARCH_LAB -> lab(level);
             case FUEL_PLANT -> fuelPlant(level);
             case ELECTROLYZER -> electrolyzer(level);
@@ -322,47 +324,141 @@ public final class BuildingModels {
         return v;
     }
 
-    /** An open slip under a sweeping white roof, a hull in frame, and a glass drawing office. */
-    private static VoxelModel shipyard(int level) {
-        VoxelModel v = plot(BuildingType.SHIPYARD, 46, CONCRETE);
-        for (int i = 0; i < 48; i++) for (int k = 0; k < 40; k++) if (i % 12 == 0 || k % 10 == 9) v.set(i, 0, k, 0xA9A8A2);
-        // Slip: rails, cradle and the ribbed hull on it
-        v.box(8, 1, 4, 1, 1, 35, STEEL).box(23, 1, 4, 1, 1, 35, STEEL);
-        for (int z = 6; z < 36; z += 6) v.box(12, 1, z, 8, 2, 1, ORANGE);
-        for (int z = 5; z < 37; z++) {
-            double r = z < 12 ? 2.5 + (z - 5) * .45 : z > 31 ? 5.6 - (z - 31) * .5 : 5.6;
-            boolean rib = z % 4 == 1, clad = z < 24;
-            for (int x = 8; x < 24; x++) for (int y = 3; y < 16; y++) {
-                double q = Math.hypot(x + .5 - 16, y + .5 - 9);
-                if (q <= r && q > r - 1.3 && (rib || clad && y < 12)) v.set(x, y, z, rib ? STEEL : (x + z) % 7 == 0 ? OFFWHITE : WHITE);
+    /** Where the rocket stands on a spaceport, in voxels: its middle, and the top of the pad. */
+    static final double PAD_X = 21, PAD_Z = 23;
+    static final int PAD_TOP = 4;
+
+    /**
+     * Stage 1 is the round pad over its flame trench and a glass control pavilion; stage 2 the
+     * service tower with its arms; stage 3 the fuel spheres and the vaulted hangar. Level 4 raises
+     * a control tower, level 5 a second bay on the hangar and a ring of masts.
+     */
+    private static VoxelModel spaceport(int level) {
+        VoxelModel v = plot(BuildingType.SPACEPORT, 74, CONCRETE);
+        for (int i = 0; i < 64; i++) for (int k = 0; k < 64; k++) if (i % 12 == 0 || k % 12 == 0) v.set(i, 0, k, 0xA9A8A2);
+        v.box(1, 0, 41, 31, 1, 2, SEDUM).box(43, 0, 42, 20, 1, 2, SEDUM);
+        // The pad: two round steps, a painted ring, and a trench that lets the flame out to the left
+        v.cyl(PAD_X, 1, PAD_Z, 16.5, 1, OFFWHITE).cyl(PAD_X, 2, PAD_Z, 15.5, PAD_TOP - 2, WHITE);
+        for (int i = 0; i < 40; i++) for (int k = 0; k < 42; k++) {
+            double r = Math.hypot(i + .5 - PAD_X, k + .5 - PAD_Z);
+            if (r <= 14.5) v.set(i, PAD_TOP - 1, k, r > 12.7 ? ORANGE : r > 11.7 ? WHITE : r < 5 ? DARK : (i + k) % 9 == 0 ? 0xA9A8A2 : CONCRETE);
+        }
+        v.clear(0, 1, 20, 17, 3, 6).box(0, 0, 20, 17, 1, 6, DARK);
+        for (int i = 0; i < 16; i += 4) v.box(i, 1, 19, 1, 3, 1, CHARCOAL).box(i, 1, 26, 1, 3, 1, CHARCOAL);
+        for (int[] c : new int[][] {{8, 10}, {34, 10}, {8, 36}, {34, 36}}) v.box(c[0], PAD_TOP, c[1], 1, 1, 1, 0xFFB36B | VoxelModel.GLOW);
+        control(v, level);
+        if (level >= 2) {
+            // Service tower: white frame, a lift behind glass, and arms that reach the rocket
+            v.box(39, 1, 17, 8, 2, 12, CHARCOAL);
+            for (int[] c : new int[][] {{39, 17}, {46, 17}, {39, 28}, {46, 28}}) v.box(c[0], 1, c[1], 1, 62, 1, WHITE);
+            glaze(v, 42, 3, 20, 4, 58, 6);
+            for (int y = 9; y < 63; y += 9) {
+                v.box(39, y, 17, 8, 1, 12, WHITE);
+                v.box(39, y + 1, 17, 1, 1, 12, GLASS);
             }
+            for (int y : new int[] {27, 45}) v.box(28, y, 21, 11, 1, 4, ORANGE).box(28, y + 1, 21, 11, 1, 1, WHITE).box(28, y + 1, 24, 11, 1, 1, WHITE).box(27, y, 20, 1, 2, 6, CHARCOAL);
+            v.box(38, 63, 16, 10, 1, 14, WHITE).box(42, 64, 22, 1, 8, 1, STEEL).box(42, 72, 22, 1, 1, 1, 0xFF5A48 | VoxelModel.GLOW);
         }
-        // Roof: fins carrying a shallow curve over the back two thirds
-        for (int x = 2; x < 31; x++) {
-            int y = 21 + (int) Math.round(4 * Math.sin((x - 2) / 28.0 * Math.PI));
-            v.box(x, y, 1, 1, 1, 26, WHITE).box(x, y + 1, 3, 1, 1, 22, x % 5 < 3 ? SOLAR : WHITE);
+        if (level >= 3) {
+            sphere(v, 9, 51, 7); sphere(v, 24, 51, 7);
+            v.box(9, 1, 43, 1, 1, 3, STEEL).box(24, 1, 43, 1, 1, 3, STEEL).box(9, 1, 42, 16, 1, 1, STEEL);
+            hangar(v, 2, level >= 5 ? 24 : 34);
         }
-        for (int z = 2; z < 27; z += 8) v.box(2, 1, z, 1, 21, 2, CHARCOAL).box(30, 1, z, 1, 21, 2, CHARCOAL);
-        slats(v, 3, 1, 1, 27, 14, 1);
-        // Travelling gantry at the mouth
-        gantry(v, 31);
-        if (level >= 3) gantry(v, 36);
-        // Drawing office, a storey a level, over the stores
-        slats(v, 34, 1, 4, 11, 5, 14).box(38, 1, 17, 3, 5, 1, CHARCOAL);
-        for (int s = 0; s < level; s++) {
-            int y = 6 + s * 7, out = s % 2 * 2;
-            v.box(33 - out, y, 3, 14, 1, 18, s % 2 == 0 ? CHARCOAL : WHITE);
-            glaze(v, 34 - out, y + 1, 4, 12, 6, 15);
-            v.box(33 - out, y + 7, 3, 14, 1, 18, WHITE);
+        if (level >= 5) {
+            hangar(v, 27, 14);
+            for (int[] c : new int[][] {{1, 2}, {1, 38}, {36, 2}})
+                v.box(c[0], 1, c[1], 1, 40, 1, STEEL).box(c[0], 41, c[1], 1, 3, 1, ORANGE);
         }
-        greenRoof(v, 34 - (level - 1) % 2 * 2, 7 + level * 7 - 1, 4, 12, 15);
-        // Plate stacks and parts
-        v.box(34, 1, 26, 9, 2, 5, STEEL).box(34, 3, 26, 9, 1, 5, 0x3C9C94).box(35, 1, 33, 4, 4, 4, ORANGE).box(41, 1, 33, 4, 4, 4, WHITE);
         return v;
     }
 
-    private static void gantry(VoxelModel v, int z) {
-        v.box(5, 1, z, 1, 19, 2, ORANGE).box(26, 1, z, 1, 19, 2, ORANGE).box(4, 20, z, 24, 2, 2, ORANGE).box(14, 18, z, 4, 2, 2, CHARCOAL);
+    /** The control pavilion at the front: glass between timber fins, with a tower above it from level 4. */
+    private static void control(VoxelModel v, int level) {
+        v.box(36, 1, 47, 25, 1, 14, PAVING);
+        glaze(v, 38, 2, 48, 21, 6, 11);
+        slats(v, 38, 2, 48, 6, 6, 11);
+        v.box(47, 2, 58, 4, 5, 1, CHARCOAL);
+        v.box(35, 8, 45, 27, 1, 17, WHITE);
+        greenRoof(v, 36, 9, 46, 25, 15);
+        v.box(36, 1, 60, 1, 7, 1, CHARCOAL).box(60, 1, 60, 1, 7, 1, CHARCOAL);
+        if (level < 4) return;
+        v.cyl(53, 9, 53, 3, 22, WHITE);
+        for (int y = 12; y < 30; y += 6) v.cyl(53, y, 53, 3, 1, CHARCOAL);
+        glazeRound(v, 53, 31, 53, 6.5, 5);
+        v.cyl(53, 30, 53, 7.6, 1, WHITE).cyl(53, 36, 53, 8, 1, WHITE).cyl(53, 37, 53, 5, 1, CHARCOAL).box(53, 38, 53, 1, 6, 1, STEEL);
+    }
+
+    /** A white vault with a glass front towards the pad, {@code z} to {@code z + depth}. */
+    private static void hangar(VoxelModel v, int z, int depth) {
+        for (int x = 49; x < 63; x++) {
+            int top = 10 + (int) Math.round(7 * Math.sin((x - 49) / 13.0 * Math.PI));
+            v.box(x, top, z, 1, 1, depth, WHITE);
+            for (int y = 1; y < top; y++) {
+                v.set(x, y, z, x % 3 == 0 ? CHARCOAL : OFFWHITE);
+                v.set(x, y, z + depth - 1, pane(x, y, 17, x / 4 * 3 + z, x % 4 == 0));
+            }
+            for (int k = z + 2; k < z + depth - 2; k++) if (k % 6 < 4 && x > 51 && x < 61) v.set(x, top + 1, k, SOLAR);
+        }
+        v.box(62, 1, z, 1, 10, depth, OFFWHITE);
+        glaze(v, 49, 1, z + 1, 1, 9, depth - 2);
+        v.box(49, 9, z, 1, 2, depth, ORANGE);
+    }
+
+    private static void sphere(VoxelModel v, double x, double z, double r) {
+        int mid = (int) r + 3;
+        for (int[] c : new int[][] {{-5, -5}, {4, -5}, {-5, 4}, {4, 4}}) v.box((int) x + c[0], 1, (int) z + c[1], 1, mid, 1, CHARCOAL);
+        for (int j = -(int) r; j <= r; j++) v.cyl(x, mid + j, z, Math.sqrt(Math.max(1, r * r - j * j)), 1, j == 0 ? ORANGE : WHITE);
+    }
+
+    /** The rocket: a slim white hull with a glass nose band, two boosters, fins and dark engines. */
+    static VoxelModel rocket() {
+        VoxelModel v = new VoxelModel(21, 58, 21);
+        double c = 10.5;
+        for (int[] e : new int[][] {{8, 8}, {11, 8}, {8, 11}, {11, 11}}) v.box(e[0], 0, e[1], 2, 2, 2, CHARCOAL);
+        v.cyl(c, 2, c, 4.3, 36, WHITE).cyl(c, 13, c, 4.3, 1, CHARCOAL).cyl(c, 25, c, 4.3, 3, ORANGE).cyl(c, 38, c, 4.3, 1, CHARCOAL);
+        glazeRound(v, c, 39, c, 4.3, 4);
+        for (int j = 0; j < 12; j++) v.cyl(c, 43 + j, c, 4.3 * Math.sqrt(1 - j / 12.0), 1, j > 8 ? ORANGE : WHITE);
+        v.box(10, 55, 10, 1, 3, 1, STEEL);
+        for (double x : new double[] {3.5, 17.5}) {
+            v.cyl(x, 0, c, 1.5, 2, CHARCOAL).cyl(x, 2, c, 2.4, 20, OFFWHITE).cyl(x, 7, c, 2.4, 1, ORANGE).cyl(x, 22, c, 1.8, 2, WHITE).cyl(x, 24, c, 1, 2, ORANGE);
+        }
+        for (int j = 0; j < 7; j++) v.box(10, 2 + j, 1 + j * 2 / 3, 1, 1, 5, CHARCOAL).box(10, 2 + j, 15 - j * 2 / 3, 1, 1, 5, CHARCOAL);
+        return v;
+    }
+
+    /** A pump house on a deck over the river: a white tank, a glazed pump room, and a wheel in the stream. */
+    private static VoxelModel pump(int level) {
+        VoxelModel v = plot(BuildingType.WATER_PUMP, 34, PAVING);
+        slats(v, 0, 0, 14, 16, 1, 10);
+        // Pump room under an overhanging roof
+        glaze(v, 2, 1, 2, 7, 5, 11); slats(v, 2, 1, 2, 7, 5, 3).box(4, 1, 1, 3, 4, 1, CHARCOAL);
+        v.box(1, 6, 1, 9, 1, 14, WHITE);
+        greenRoof(v, 2, 7, 2, 7, 11);
+        // The tank grows with each level, with a blue band at the water line
+        int h = 5 + 4 * level;
+        v.cyl(12.5, 1, 5, 3, 1, CHARCOAL).cyl(12.5, 2, 5, 3, h, WHITE).cyl(12.5, 2 + h * 2 / 3, 5, 3, 1, 0x4F9BC4).cyl(12.5, 2 + h, 5, 2.2, 1, CHARCOAL);
+        // Pipes from the river, one more for every other level
+        for (int i = 0; i < 1 + level / 2; i++) {
+            int x = 2 + i * 3;
+            v.box(x, 1, 15, 1, 3, 8, 0x4F9BC4).clear(x, 1, 16, 1, 2, 6).box(x, 1, 22, 1, 3, 1, 0x4F9BC4).box(x, 1, 13, 1, 3, 2, 0x4F9BC4);
+        }
+        v.box(12, 1, 8, 1, 1, 6, 0x4F9BC4).box(9, 1, 12, 4, 1, 1, 0x4F9BC4);
+        v.box(0, 1, 23, 9, 2, 1, STEEL).box(0, 1, 15, 1, 2, 8, STEEL);
+        return v.clear(11, 0, 15, 4, 1, 9);
+    }
+
+    /** A painted circle with lights round it and a small glass shelter. */
+    private static VoxelModel landingPad() {
+        VoxelModel v = plot(BuildingType.LANDING_PAD, 12, PAVING);
+        v.cyl(16, 1, 16, 14.5, 1, CONCRETE);
+        for (int i = 0; i < 32; i++) for (int k = 0; k < 32; k++) {
+            double r = Math.hypot(i + .5 - 16, k + .5 - 16);
+            if (r < 13 && r > 11.4) v.set(i, 1, k, ORANGE);
+            if (r < 7 && (i >= 12 && i < 14 || i >= 18 && i < 20 || k == 15 || k == 16) && i >= 12 && i < 20) v.set(i, 1, k, WHITE);
+        }
+        for (int a = 0; a < 8; a++) v.set((int) (16 + 14 * Math.cos(a * Math.PI / 4)), 2, (int) (16 + 14 * Math.sin(a * Math.PI / 4)), 0x7CFFB0 | VoxelModel.GLOW);
+        glaze(v, 1, 1, 1, 7, 5, 4); v.box(0, 6, 0, 9, 1, 6, WHITE).box(7, 1, 1, 1, 5, 4, CHARCOAL);
+        return v.box(30, 1, 1, 1, 9, 1, STEEL).box(29, 10, 1, 3, 1, 1, LIT);
     }
 
     /** Glass columns of growing algae beside a white process block; more columns each level. */

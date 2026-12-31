@@ -8,6 +8,12 @@ import java.util.Map;
 public final class TechCatalog {
     private static final Map<String, Tech> BY_ID = new LinkedHashMap<>();
     static {
+        // The road to space (Plan 16 §6.3): each unlocks buildings, see Unlocks.
+        add(new Tech("metalworking",   "Metalworking",       "Unlocks the refinery.",              30,  List.of()));
+        add(new Tech("manufacturing",  "Manufacturing",      "Unlocks the factory.",               40,  List.of("metalworking")));
+        add(new Tech("fuel-chemistry", "Fuel Chemistry",     "Unlocks the fuel plant and electrolysis plant.", 50, List.of("metalworking")));
+        add(new Tech("rocketry",       "Rocketry",           "Unlocks the spaceport's launch pad.", 60, List.of("manufacturing", "fuel-chemistry")));
+        add(new Tech("orbital-launch", "Orbital Launch",     "Unlocks the rest of the spaceport.", 80,  List.of("rocketry")));
         add(new Tech("basic-mining",   "Basic Mining",       "Improves ore output by 10%.",       100,  List.of()));
         add(new Tech("basic-farming",  "Basic Farming",      "Improves food output by 10%.",      100,  List.of()));
         add(new Tech("solar-panels",   "Solar Panels",       "+25% output from POWER_PLANT.",     150,  List.of()));

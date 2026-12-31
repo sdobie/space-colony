@@ -4,14 +4,14 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import spacecolony.testutil.Edt;
-import spacecolony.world.WorldGenerator;
+import spacecolony.sim.Worlds;
 import static org.junit.jupiter.api.Assertions.*;
 
 class GameLoopTest {
 
     @Test
     void paused_doesNotTick() throws Exception {
-        Engine engine = new Engine(WorldGenerator.generate(1L));
+        Engine engine = new Engine(Worlds.established(1L));
         GameLoop[] loop = new GameLoop[1];
         // Constructing the loop registers an engine listener, so it must happen on the EDT.
         Edt.run(() -> {
@@ -31,7 +31,7 @@ class GameLoopTest {
     @Test
     void x16_ticksWithinReasonableTime() throws Exception {
         // X16 = 32ms/tick; running 3 ticks should take ~96ms, certainly <2s.
-        Engine engine = new Engine(WorldGenerator.generate(1L));
+        Engine engine = new Engine(Worlds.established(1L));
         GameLoop[] loop = new GameLoop[1];
         CountDownLatch threeTicks = new CountDownLatch(3);
         Edt.run(() -> {

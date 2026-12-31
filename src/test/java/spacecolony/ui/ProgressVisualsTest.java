@@ -20,7 +20,7 @@ import spacecolony.sim.World;
 import spacecolony.sim.commands.BuildShipCommand;
 import spacecolony.testutil.Edt;
 import spacecolony.ui.dialogs.BuildShipDialog;
-import spacecolony.world.WorldGenerator;
+import spacecolony.sim.Worlds;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Plan 10 §6: ship builds and research progress in the right column, the left column and on the map. */
@@ -29,7 +29,7 @@ class ProgressVisualsTest {
 
     /** Earth Hub with a lab, Ion Drives 120 / 300 under research, and a hauler on the slipway. */
     private static Engine busyEngine() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         w.randomEventsEnabled = false;
         Site hub = w.findSite(HUB);
         hub.addBuilding(new Building(BuildingType.RESEARCH_LAB, 1));
@@ -70,9 +70,9 @@ class ProgressVisualsTest {
             paint(p, 330, 1200);
             String text = PanelSmokeTest.allText(p);
             assertTrue(text.contains("Research lab L1   +1.0 research · Ion Drives 120 / 300"), text);
-            assertTrue(text.contains("Shipyard L1   building Mule, 19 days left"), text);
+            assertTrue(text.contains("Spaceport L3   building Mule, 19 days left"), text);
             Building lab = hub.buildings.stream().filter(b -> b.type == BuildingType.RESEARCH_LAB).findFirst().orElseThrow();
-            Building yard = hub.buildings.stream().filter(b -> b.type == BuildingType.SHIPYARD).findFirst().orElseThrow();
+            Building yard = hub.buildings.stream().filter(b -> b.type == BuildingType.SPACEPORT).findFirst().orElseThrow();
             assertEquals(0.4, bar(p, DetailPanel.TARGET_PROGRESS_PREFIX + lab.id).fraction(), 1e-9);
             assertEquals(1.0 / 20, bar(p, DetailPanel.TARGET_PROGRESS_PREFIX + yard.id).fraction(), 1e-9);
             // A farm has no job to show.
@@ -81,9 +81,9 @@ class ProgressVisualsTest {
         });
     }
 
-    @Test void idleShipyard_andNoResearch_haveNoBar() throws Exception {
+    @Test void idleSpaceport_andNoResearch_haveNoBar() throws Exception {
         Edt.run(() -> {
-            World w = WorldGenerator.generate(1L);
+            World w = Worlds.established(1L);
             Site hub = w.findSite(HUB);
             hub.addBuilding(new Building(BuildingType.RESEARCH_LAB, 1));
             Engine e = new Engine(w);
@@ -91,7 +91,7 @@ class ProgressVisualsTest {
             e.setSelection(Selection.site(HUB));
             paint(p, 330, 1200);
             String text = PanelSmokeTest.allText(p);
-            assertTrue(text.contains("Shipyard L1   idle"), text);
+            assertTrue(text.contains("Spaceport L3   idle"), text);
             assertTrue(text.contains("no research queued"), text);
             assertTrue(bars(p).isEmpty());
         });
@@ -104,7 +104,7 @@ class ProgressVisualsTest {
             e.setSelection(Selection.ship("h1"));
             paint(p, 330, 800);
             String text = PanelSmokeTest.allText(p);
-            assertTrue(text.contains("Under construction at Earth Hub (Shipyard L1): 19 days left"), text);
+            assertTrue(text.contains("Under construction at Earth Hub (Spaceport L3): 19 days left"), text);
             assertTrue(text.contains("Cost: 30 METAL, 10 COMPONENTS · 20 days"), text);
             assertNotNull(bar(p, DetailPanel.TARGET_PROGRESS_PREFIX + "ship"));
             assertFalse(text.contains("Dispatch"), text);
@@ -130,17 +130,17 @@ class ProgressVisualsTest {
         });
     }
 
-    @Test void buildDialog_labelsAndBusyShipyard() {
-        World w = WorldGenerator.generate(1L);
+    @Test void buildDialog_labelsAndBusySpaceport() {
+        World w = Worlds.established(1L);
         Site hub = w.findSite(HUB);
         assertEquals("HAULER · 30 METAL, 10 COMPONENTS · 20 days", BuildShipDialog.classLabel(w, hub, ShipClass.HAULER));
-        assertEquals("Built by Shipyard L1, ready in 40 days", BuildShipDialog.statusLine(w, hub, ShipClass.COLONIZER));
+        assertEquals("Built by Spaceport L3, ready in 40 days", BuildShipDialog.statusLine(w, hub, ShipClass.COLONIZER));
         Ship s = new Ship("h1", "Mule", ShipClass.HAULER, HUB);
         s.state = ShipState.BUILDING;
         s.buildDaysLeft = 12;
-        s.yardBuildingId = hub.buildings.stream().filter(b -> b.type == BuildingType.SHIPYARD).findFirst().orElseThrow().id;
+        s.yardBuildingId = hub.buildings.stream().filter(b -> b.type == BuildingType.SPACEPORT).findFirst().orElseThrow().id;
         w.ships.add(s);
-        assertEquals("Every shipyard at Earth Hub is busy (Mule, 12 days left)",
+        assertEquals("Every spaceport at Earth Hub is busy (Mule, 12 days left)",
             spacecolony.sim.ShipYards.whyNotBuild(w, hub, ShipClass.HAULER));
     }
 
@@ -167,7 +167,7 @@ class ProgressVisualsTest {
     }
 
     @Test void empireFuelTile_isFuelValue() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         w.findSite(HUB).stockpile.put(Resource.HYDROGEN, 400.0);
         w.findSite(HUB).stockpile.put(Resource.SYNFUEL, 160.0);
         assertEquals(480.0, ColonyListPanel.EmpireTotals.of(w).fuelValue(), 1e-9);
@@ -175,7 +175,7 @@ class ProgressVisualsTest {
 
     @Test void systemMap_noBadgesWhenIdle() throws Exception {
         Edt.run(() -> {
-            SystemMapPanel p = new SystemMapPanel(new Engine(WorldGenerator.generate(1L)));
+            SystemMapPanel p = new SystemMapPanel(new Engine(Worlds.established(1L)));
             paint(p, 900, 700);
             assertTrue(p.badges().isEmpty());
         });

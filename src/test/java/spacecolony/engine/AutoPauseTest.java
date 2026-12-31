@@ -9,13 +9,13 @@ import spacecolony.sim.EventSeverity;
 import spacecolony.sim.Resource;
 import spacecolony.sim.World;
 import spacecolony.testutil.Edt;
-import spacecolony.world.WorldGenerator;
+import spacecolony.sim.Worlds;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Plan 12 §4.3: chosen events stop the clock and say why. */
 class AutoPauseTest {
     private static Engine engineRunningShortOfWater(Set<AutoPauseGroup> groups) {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         w.randomEventsEnabled = false;
         w.findSite("site-earth-hub").stockpile.put(Resource.WATER, 4.0);
         Engine e = new Engine(w);

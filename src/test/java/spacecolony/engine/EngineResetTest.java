@@ -6,7 +6,7 @@ import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
 import spacecolony.sim.World;
 import spacecolony.sim.commands.QueueResearchCommand;
-import spacecolony.world.WorldGenerator;
+import spacecolony.sim.Worlds;
 import static org.junit.jupiter.api.Assertions.*;
 
 class EngineResetTest {
@@ -14,8 +14,8 @@ class EngineResetTest {
     @Test
     void reset_swapsWorld_andFiresWorldReplaced() throws Exception {
         runOnEdt(() -> {
-            World w1 = WorldGenerator.generate(1L);
-            World w2 = WorldGenerator.generate(2L);
+            World w1 = Worlds.established(1L);
+            World w2 = Worlds.established(2L);
             Engine engine = new Engine(w1);
             List<EngineEvent> seen = new ArrayList<>();
             engine.addListener(seen::add);
@@ -30,8 +30,8 @@ class EngineResetTest {
     @Test
     void reset_clearsPendingCommands() throws Exception {
         runOnEdt(() -> {
-            World w1 = WorldGenerator.generate(1L);
-            World w2 = WorldGenerator.generate(2L);
+            World w1 = Worlds.established(1L);
+            World w2 = Worlds.established(2L);
             Engine engine = new Engine(w1);
             engine.enqueue(new QueueResearchCommand("basic-mining"));
             engine.reset(w2);
@@ -43,10 +43,10 @@ class EngineResetTest {
     @Test
     void reset_resetsSelection() throws Exception {
         runOnEdt(() -> {
-            World w1 = WorldGenerator.generate(1L);
+            World w1 = Worlds.established(1L);
             Engine engine = new Engine(w1);
             engine.setSelection(Selection.body("mars"));
-            engine.reset(WorldGenerator.generate(2L));
+            engine.reset(Worlds.established(2L));
             assertEquals(Selection.NONE, engine.selection());
         });
     }

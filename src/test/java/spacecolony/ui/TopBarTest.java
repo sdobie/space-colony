@@ -7,13 +7,13 @@ import spacecolony.sim.GoalCatalog;
 import spacecolony.sim.Resource;
 import spacecolony.sim.World;
 import spacecolony.testutil.Edt;
-import spacecolony.world.WorldGenerator;
+import spacecolony.sim.Worlds;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Plan 12: the top bar's Next goal readout and auto-pause reason. */
 class TopBarTest {
     @Test void nextGoal_followsTheChain() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         assertEquals("Next: Break Ground", TopBar.nextGoalText(w));
         w.goals.achieved.add("first-building");
         assertEquals("Next: First Light", TopBar.nextGoalText(w));
@@ -31,7 +31,7 @@ class TopBarTest {
 
     @Test void barShowsNextGoalAndPauseReason() throws Exception {
         Edt.run(() -> {
-            World w = WorldGenerator.generate(1L);
+            World w = Worlds.established(1L);
             w.randomEventsEnabled = false;
             w.findSite("site-earth-hub").stockpile.put(Resource.WATER, 4.0);
             Engine engine = new Engine(w);

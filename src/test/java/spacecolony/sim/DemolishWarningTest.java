@@ -22,7 +22,7 @@ class DemolishWarningTest {
         assertEquals(List.of("This is your only working farm."), warn(add(BuildingType.FARM)));
         assertEquals(List.of("This is your only working power plant. Mines, farms and refineries stop without it."),
             warn(add(BuildingType.POWER_PLANT)));
-        for (BuildingType t : List.of(BuildingType.HABITAT, BuildingType.SHIPYARD, BuildingType.RESEARCH_LAB,
+        for (BuildingType t : List.of(BuildingType.HABITAT, BuildingType.SPACEPORT, BuildingType.RESEARCH_LAB,
                 BuildingType.FUEL_PLANT, BuildingType.ELECTROLYZER))
             assertEquals(List.of(), warn(add(t)), t.name());
     }

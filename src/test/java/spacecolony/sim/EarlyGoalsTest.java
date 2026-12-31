@@ -6,13 +6,12 @@ import org.junit.jupiter.api.Test;
 import spacecolony.sim.commands.BuildBuildingCommand;
 import spacecolony.sim.commands.DispatchShipCommand;
 import spacecolony.sim.phases.GoalPhase;
-import spacecolony.world.WorldGenerator;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Plan 12 §6: the getting-started chain. */
 class EarlyGoalsTest {
     private static World world() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         w.randomEventsEnabled = false;
         return w;
     }
@@ -24,16 +23,16 @@ class EarlyGoalsTest {
 
     @Test void chainComesFirst_inOrder() {
         List<String> ids = GoalCatalog.nextGoals(world(), 12).stream().map(Goal::id).toList();
-        assertEquals(List.of("first-building", "first-research", "first-ship", "first-upgrade", "first-survey",
-            "water-positive", "pop-250", "first-delivery", "first-fuel", "second-colony", "first-route", "pop-500"), ids);
+        assertEquals(List.of("first-building", "first-research", "first-upgrade", "water-positive",
+            "pop-250", "first-fuel", "first-ship", "first-survey", "second-colony", "first-delivery", "first-route", "pop-500"), ids);
         for (String id : ids) assertEquals(GoalCategory.GETTING_STARTED, GoalCatalog.get(id).category(), id);
-        assertEquals(20, GoalCatalog.all().size());
+        assertEquals(21, GoalCatalog.all().size());
     }
 
     @Test void freshWorld_hasNoneOfThem() {
         World w = world();
         GoalPhase.run(w);
-        assertTrue(w.goals.achieved.isEmpty(), w.goals.achieved.toString());
+        assertEquals(java.util.Set.of("first-launch"), w.goals.achieved, "the established hub has launched"+w.goals.achieved.toString());
     }
 
     @Test void nextGoals_skipsAchieved() {
@@ -61,7 +60,7 @@ class EarlyGoalsTest {
     @Test void firstLight() {
         World w = world();
         assertFalse(done(w, "first-research"));
-        w.tech.researched.add("basic-mining");
+        w.goals.bump(GoalState.TECHS);
         assertTrue(done(w, "first-research"));
     }
 
@@ -71,7 +70,7 @@ class EarlyGoalsTest {
         s.state = ShipState.BUILDING;
         s.buildDaysLeft = 1;
         s.yardBuildingId = w.findSite("site-earth-hub").buildings.stream()
-            .filter(b -> b.type == BuildingType.SHIPYARD).findFirst().orElseThrow().id;
+            .filter(b -> b.type == BuildingType.SPACEPORT).findFirst().orElseThrow().id;
         w.ships.add(s);
         new Simulator().advance(w);
         assertEquals(ShipState.IDLE, s.state);

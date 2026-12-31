@@ -15,7 +15,7 @@ import spacecolony.sim.ShipClass;
 import spacecolony.sim.Site;
 import spacecolony.sim.commands.BuildShipCommand;
 import spacecolony.testutil.Edt;
-import spacecolony.world.WorldGenerator;
+import spacecolony.sim.Worlds;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
@@ -27,7 +27,7 @@ class BuildingMenuTest {
     @BeforeEach
     void setUp() {
         assumeFalse(GraphicsEnvironment.isHeadless(), "needs a display; run under xvfb-run");
-        engine = new Engine(WorldGenerator.generate(42L));
+        engine = new Engine(Worlds.established(42L));
         hub = engine.world().findSite("site-earth-hub");
     }
 
@@ -62,12 +62,12 @@ class BuildingMenuTest {
     @Test
     void busyShipyardCannotBeDemolished() throws Exception {
         Edt.run(() -> {
-            Building yard = hub.buildings.stream().filter(b -> b.type == BuildingType.SHIPYARD).findFirst().orElseThrow();
+            Building yard = hub.buildings.stream().filter(b -> b.type == BuildingType.SPACEPORT).findFirst().orElseThrow();
             engine.enqueue(new BuildShipCommand("x1", "Explorer 1", ShipClass.EXPLORER, hub.id));
             engine.tick();
             JMenuItem demolish = item(BuildingMenu.create(engine, hub, yard), BuildingMenu.DEMOLISH);
             assertFalse(demolish.isEnabled());
-            assertEquals("Shipyard is building Explorer 1: finish or cancel it first", demolish.getToolTipText());
+            assertEquals("The spaceport is building Explorer 1: finish or cancel it first", demolish.getToolTipText());
         });
     }
 

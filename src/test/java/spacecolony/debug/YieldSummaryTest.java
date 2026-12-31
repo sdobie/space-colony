@@ -5,12 +5,12 @@ import org.junit.jupiter.api.Test;
 import spacecolony.sim.Body;
 import spacecolony.sim.Resource;
 import spacecolony.sim.World;
-import spacecolony.world.WorldGenerator;
+import spacecolony.sim.Worlds;
 import static org.junit.jupiter.api.Assertions.*;
 
 class YieldSummaryTest {
     @Test void topThree_sortedDescending_andCached() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         YieldSummary ys = new YieldSummary();
         Body mars = w.findBody("mars");
         List<YieldSummary.Entry> top = ys.top(mars, 3);

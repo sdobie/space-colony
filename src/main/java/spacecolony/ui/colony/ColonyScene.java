@@ -7,7 +7,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import spacecolony.sim.BuildingType;
+import spacecolony.sim.Construction;
 import spacecolony.sim.Footprint;
+import spacecolony.sim.Placement;
 import spacecolony.ui.colony.ColonySnapshot.Planned;
 import spacecolony.ui.colony.ColonySnapshot.Standing;
 import spacecolony.voxel.Mesh;
@@ -46,6 +48,11 @@ final class ColonyScene {
     private final List<Walker> walkers = new ArrayList<>();
     private final Random random = new Random(1);
     private boolean dirty;
+    private java.util.Set<String> launchesSeen = java.util.Set.of();
+    /** Seconds since the engines lit, or negative with nothing flying. */
+    private double flight = -1;
+    private Standing flightFrom;
+    private boolean firstFlight;
 
     LandMesh.Look look() { return look; }
 
@@ -59,6 +66,8 @@ final class ColonyScene {
             depot.add(BuildingModels.depot().mesh(), DEPOT, s.land().y(DEPOT, DEPOT), DEPOT);
             shown.clear();
             walkers.clear();
+            launchesSeen = s.launches();
+            flight = -1;
             dirty = true;
         }
         boolean moved = newLand;
@@ -78,10 +87,12 @@ final class ColonyScene {
                 // A finished first level still rises to its full height; an upgrade shows at once.
                 if (old.b.level() >= 1 && b.level() != old.b.level()) old.layers = target(b);
                 old.b = b;
-                if (!same) old.mesh = null;
+                if (!same || b.type() == BuildingType.SPACEPORT && b.underConstruction()) old.mesh = null;
             }
         }
         now = s;
+        for (String key : s.launches()) if (!launchesSeen.contains(key)) launch(key.equals(ColonySnapshot.FIRST_LAUNCH));
+        launchesSeen = s.launches();
         if (moved) { layPaths(); dirty = true; }
         int people = s.population() <= 0 ? 0 : Math.min(MAX_PEOPLE, 2 + s.population() / 12);
         while (walkers.size() > people) walkers.removeLast();
@@ -114,6 +125,7 @@ final class ColonyScene {
             if (s.mesh == null) { s.mesh = build(s); dirty = true; }
         }
         for (Walker w : walkers) walk(w, dt * .65);
+        if (flight >= 0 && (flight += dt) > FLIGHT_SECONDS) flight = -1;
         boolean d = dirty;
         dirty = false;
         return d;
@@ -123,9 +135,19 @@ final class ColonyScene {
         Standing b = s.b;
         VoxelModel v = model(b);
         Mesh m = new Mesh();
-        float y = now.land().y(b.x(), b.z());
+        float y = floor(b);
         m.add(v.mesh(s.layers), b.x(), y + .001f, b.z());
-        if (b.underConstruction() || s.layers < v.top()) {
+        if (b.type() == BuildingType.WATER_PUMP) for (double[] p : new double[][] {{1, 22.5}, {10, 22.5}, {1, 17}, {10, 17}}) {
+            float[] c = at(b, p[0], 0, p[1], y); // piles, from the river bed to the deck
+            m.box(c[0] - .06f, ColonyMap.WATER_Y - .7f, c[2] - .06f, .12f, y - ColonyMap.WATER_Y + .7f, .12f, BuildingModels.CHARCOAL, Mesh.PLAIN);
+        }
+        // A spaceport's next stage rises among the ones that stand.
+        boolean stage = b.type() == BuildingType.SPACEPORT && b.underConstruction() && b.level() >= 1 && b.level() < Construction.MAX_LEVEL;
+        if (stage) {
+            VoxelModel next = BuildingModels.get(b.type(), b.level() + 1, b.turn(), false);
+            m.add(next.mesh((int) Math.round(next.top() * b.progress())), b.x(), y, b.z());
+        }
+        if (!stage && (b.underConstruction() || s.layers < v.top())) {
             Footprint f = Footprint.of(b.type(), b.turn());
             m.add(BuildingModels.scaffold(f.w(), f.d(), Math.min(v.top(), 34)).mesh(), b.x(), y, b.z());
         }
@@ -170,9 +192,10 @@ final class ColonyScene {
         plants = LandMesh.scatter(land, look, cleared);
     }
 
-    /** The tile outside a building's door. */
+    /** The tile outside a building's door: at its front, or for a pump, whose front is in the river, at its back. */
     static int[] door(BuildingType t, int x, int z, int turn) {
         Footprint f = Footprint.of(t, turn);
+        if (t == BuildingType.WATER_PUMP) turn += 2;
         int cx = x + f.w() / 2, cz = z + f.d() / 2;
         return switch (turn & 3) {
             case 0 -> new int[] {cx, z + f.d()};
@@ -249,12 +272,14 @@ final class ColonyScene {
         for (int i = 0; i < walkers.size(); i++) person(m, walkers.get(i), i, time);
         for (Shown s : shown.values()) {
             Standing b = s.b;
-            float y = now.land().y(b.x(), b.z());
+            float y = floor(b);
             VoxelModel v = model(b);
             if (b.damaged()) smoke(m, b, Footprint.of(b.type()).w() * 4, v.top() * .55, Footprint.of(b.type()).d() * 4, time, y, .8f, 0x2E2B2A, 0x6A6664);
+            if (b.rocket() > 0 && !(flight >= 0 && b.id() == flightFrom.id())) stand(m, b, y);
             if (b.underConstruction() || s.layers < v.top()) { crane(m, b, y, v.top() / 8f, time); continue; }
             if (!b.working()) continue;
             switch (b.type()) {
+                case WATER_PUMP -> wheel(m, b, 13, 1, 19.5, 3.4, time * 1.1, y);
                 case MINE -> wheel(m, b, 9.5, 25.5, 10, 3.6, time * 1.6, y);
                 case REFINERY -> {
                     smoke(m, b, 4.5, 31, 5, time, y, .6f, 0xD8D8D4, 0xF6F6F4);
@@ -267,8 +292,81 @@ final class ColonyScene {
                 default -> { }
             }
         }
-        for (Planned p : now.planned()) m.add(BuildingModels.get(p.type(), 1, p.turn(), false).mesh().ghost(0x8FD0FF, .55), p.x(), now.land().y(p.x(), p.z()) + .02f, p.z());
+        if (flight >= 0) fly(m, flight);
+        for (Planned p : now.planned()) m.add(BuildingModels.get(p.type(), 1, p.turn(), false).mesh().ghost(0x8FD0FF, .55), p.x(), Placement.floor(now.land(), p.type(), p.x(), p.z(), p.turn()) + .02f, p.z());
         return m;
+    }
+
+    private float floor(Standing b) { return Placement.floor(now.land(), b.type(), b.x(), b.z(), b.turn()); }
+
+    // ---- the rocket ----
+
+    static final double FLIGHT_SECONDS = 15;
+    private static final double HOLD = 1.8;
+    private static final VoxelModel ROCKET = BuildingModels.rocket();
+    private static final Mesh ROCKET_MESH = ROCKET.mesh();
+    private static final float ROCKET_HALF = ROCKET.w / 16f;
+
+    /** Sends a rocket up from the first spaceport that has a tower. */
+    private void launch(boolean first) {
+        for (Standing b : now.buildings()) if (b.type() == BuildingType.SPACEPORT && b.level() >= Construction.SPACEPORT_READY) {
+            flight = 0;
+            flightFrom = b;
+            firstFlight = first;
+            return;
+        }
+    }
+
+    /** The middle of the pad the first rocket is leaving, or null when it isn't. */
+    float[] firstFlight() { return flight < 0 || !firstFlight ? null : pad(flightFrom, floor(flightFrom)); }
+
+    double flightHeight() { return climb(flight); }
+
+    /** How high, in tiles, a rocket is {@code t} seconds after its engines light. */
+    static double climb(double t) { double u = Math.max(0, t - HOLD); return .42 * u * u; }
+
+    private static float[] pad(Standing b, float y) { return at(b, BuildingModels.PAD_X, BuildingModels.PAD_TOP, BuildingModels.PAD_Z, y); }
+
+    private static void stand(Mesh m, Standing b, float y) {
+        float[] c = pad(b, y);
+        m.add(b.rocket() >= 1 ? ROCKET_MESH : ROCKET.mesh((int) Math.round(b.rocket() * ROCKET.h)), c[0] - ROCKET_HALF, c[1], c[2] - ROCKET_HALF);
+    }
+
+    /** The rocket on its flame, the cloud it leaves on the ground and the trail behind it. */
+    private void fly(Mesh m, double t) {
+        float[] c = pad(flightFrom, floor(flightFrom));
+        double up = climb(t), shake = t < HOLD + 1 ? .015 * Math.sin(t * 60) : 0;
+        float base = c[1] + (float) up;
+        m.add(ROCKET_MESH, c[0] - ROCKET_HALF + (float) shake, base, c[2] - ROCKET_HALF);
+        if (t > .3) for (int i = 0; i < 3; i++) {
+            float x = c[0] + (i - 1) * .87f;
+            double reach = (i == 1 ? 2.4 : 1.7) * Math.min(1, t - .3) * (.85 + .15 * Math.sin(t * 47 + i * 2));
+            for (int k = 0; k < 10; k++) {
+                float s = (i == 1 ? .85f : .5f) * (1 - k / 11f), y = base - (float) (reach * (k + 1) / 10);
+                if (y < c[1] - .3f) break;
+                m.box(x - s / 2, y, c[2] - s / 2, s, (float) reach / 10, s, Mesh.mix(0xFFF6D0, 0xFF6A1E, k / 9.0), Mesh.GLOW);
+            }
+        }
+        double fade = Math.clamp((FLIGHT_SECONDS - t) / 5, 0, 1);
+        for (int i = 0; i < 130; i++) {
+            double a = Mesh.hash(i, 1, 5) * 2 * Math.PI, born = Mesh.hash(i, 2, 5) * 3;
+            if (t < born) continue;
+            double out = (1 - Math.exp(-(t - born) * .55)) * (1.6 + 4.4 * Mesh.hash(i, 3, 5));
+            float s = (float) ((.3 + .75 * Mesh.hash(i, 4, 5)) * Math.min(1, (t - born) * 1.4) * fade);
+            puff(m, c[0] + Math.cos(a) * out, c[1] - .3 + s * .2 + .25 * (t - born) * Mesh.hash(i, 6, 5), c[2] + Math.sin(a) * out, s, i);
+        }
+        for (int i = 0; i < 170; i++) {
+            double high = i * .3;
+            if (high > up - 2) break;
+            double age = t - HOLD - Math.sqrt(high / .42);
+            float s = (float) ((.35 + .16 * age) * fade);
+            puff(m, c[0] + age * .18 + (Mesh.hash(i, 7, 5) - .5) * (.3 + age * .2), c[1] + high, c[2] + (Mesh.hash(i, 8, 5) - .5) * (.3 + age * .2), s, i);
+        }
+    }
+
+    private static void puff(Mesh m, double x, double y, double z, float s, int i) {
+        if (s < .06) return;
+        m.box((float) x - s / 2, (float) y, (float) z - s / 2, s, s * .85f, s, Mesh.mix(0xE4E2DE, 0xFBFAF8, Mesh.hash(i, 9, 5)), Mesh.PLAIN);
     }
 
     /** The building about to be placed, see-through, on a green or red plot. */
@@ -276,7 +374,7 @@ final class ColonyScene {
         ColonyMap land = now.land();
         int tint = fits ? 0x6CFF8A : 0xFF5A48;
         Footprint f = Footprint.of(t, turn);
-        float y = land.y(Math.clamp(x, 0, N - 1), Math.clamp(z, 0, N - 1));
+        float y = Placement.floor(land, t, x, z, turn);
         into.add(BuildingModels.get(t, 1, turn, false).mesh().ghost(tint, .45), x, y + .02f, z);
         for (int i = x; i < x + f.w(); i++) for (int k = z; k < z + f.d(); k++)
             if (ColonyMap.inside(i, k)) into.face(Mesh.PY, i + .04f, Math.max(land.water(i, k) ? ColonyMap.WATER_Y : 0, land.y(i, k)) + .03f,
@@ -288,7 +386,7 @@ final class ColonyScene {
     /** A bright frame on the ground around a building. */
     void outline(Mesh into, Standing b, int rgb) {
         Footprint f = Footprint.of(b.type(), b.turn());
-        float y = now.land().y(b.x(), b.z()), t = .1f, x = b.x() - t, z = b.z() - t, w = f.w() + 2 * t, d = f.d() + 2 * t;
+        float y = floor(b), t = .1f, x = b.x() - t, z = b.z() - t, w = f.w() + 2 * t, d = f.d() + 2 * t;
         into.box(x, y, z, w, .12f, t, rgb, Mesh.GLOW);
         into.box(x, y, z + d - t, w, .12f, t, rgb, Mesh.GLOW);
         into.box(x, y, z, t, .12f, d, rgb, Mesh.GLOW);

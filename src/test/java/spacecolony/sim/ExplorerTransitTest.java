@@ -5,7 +5,6 @@ import org.junit.jupiter.api.Test;
 import spacecolony.sim.commands.BuildShipCommand;
 import spacecolony.sim.commands.DispatchShipCommand;
 import spacecolony.sim.phases.TransitPhase;
-import spacecolony.world.WorldGenerator;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Plan 9 §3.1 and §3.4: the explorer's tank and flights from orbit. */
@@ -14,7 +13,7 @@ class ExplorerTransitTest {
 
     /** Seed 1, explorer x1 ("Scout-1") idle at Earth Hub with 1000 FUEL in stock. */
     static World withExplorer() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         w.findSite(HUB).stockpile.put(Resource.HYDROGEN, 1_000.0);
         Simulator sim = new Simulator();
         sim.enqueue(new BuildShipCommand("x1", "Scout-1", ShipClass.EXPLORER, HUB));
@@ -142,7 +141,7 @@ class ExplorerTransitTest {
     }
 
     @Test void orbitingColonizer_stillCantBeDispatched() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Ship c = new Ship("c1", "Ark", ShipClass.COLONIZER, null);
         c.orbitingBodyId = "mars";
         c.setTank(Resource.HYDROGEN, 500);

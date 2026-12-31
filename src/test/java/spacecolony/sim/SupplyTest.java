@@ -1,13 +1,12 @@
 package spacecolony.sim;
 
 import org.junit.jupiter.api.Test;
-import spacecolony.world.WorldGenerator;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SupplyTest {
     @Test
     void starvedColony_loseMoraleAndPopulation() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Site s = w.findSite("site-earth-hub");
         // Empty all stockpiles and remove farm so no food is generated.
         for (Resource r : Resource.values()) s.stockpile.put(r, 0.0);
@@ -23,7 +22,7 @@ class SupplyTest {
 
     @Test
     void resuppliedColony_recovers() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Site s = w.findSite("site-earth-hub");
         for (Resource r : Resource.values()) s.stockpile.put(r, 0.0);
         s.buildings.removeIf(b -> b.type == BuildingType.FARM);
