@@ -77,7 +77,7 @@ public final class ColonyViewFilm {
     }
 
     /**
-     * A day and a night in a grown town, then a landing, a meteor with its dust, and a solar flare that
+     * A day and a night with a power cut in a grown town, then a landing, a meteor with its dust, and a solar flare that
      * puts the lights out: a frame every twentieth of a second, and a still of each.
      */
     public static void shootTown(File dir, World w) {
@@ -102,6 +102,14 @@ public final class ColonyViewFilm {
         still.accept("day");
         roll.accept(9.0, 6.4);
         still.accept("night");
+        // The power fails for a moment
+        hub.lastDay.powerFactor = 0;
+        v.refresh();
+        roll.accept(2.5, 1.0);
+        still.accept("power-cut");
+        hub.lastDay.powerFactor = 1;
+        v.refresh();
+        roll.accept(1.5, 1.0);
         roll.accept(5.0, 6.4);
         // A visitor
         w.ships.clear();
