@@ -20,10 +20,24 @@ public class Building {
     /** The tick {@link #damagedBy} happened; meaningful only while it is set. */
     public long damagedTick;
 
+    /** The corner tile it stands on (Plan 15), or -1 for a building with no position. */
+    public int x = -1, z = -1;
+    /** Quarter turns from its door facing {@code +z}, 0 to 3. */
+    public int turn;
+
     public Building(BuildingType type, int level) {
         this.type = type;
         this.level = level;
         this.enabled = true;
+    }
+
+    public boolean isPlaced() { return x >= 0; }
+
+    /** Stands it at {@code p}. */
+    public void put(Placement.Spot p) {
+        x = p.x();
+        z = p.z();
+        turn = p.turn();
     }
 
     /** Built, not damaged and not knocked offline: does its job today. */

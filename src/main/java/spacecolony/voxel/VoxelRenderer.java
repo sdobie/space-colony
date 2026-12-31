@@ -1,4 +1,4 @@
-package spacecolony.prototype;
+package spacecolony.voxel;
 
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferInt;
@@ -9,69 +9,76 @@ import java.util.stream.IntStream;
 /**
  * A multi-threaded software renderer for {@link Mesh} faces: depth-buffered fill, then one
  * lighting pass per pixel with sun shadows, water and haze. Plain Java, no graphics library.
- * The static scene is kept between frames, so a still camera only redraws what moves.
+ * The still scene is kept between frames, so a still camera only redraws what moves. Methods are
+ * synchronized: a drawing thread and a picking thread can share one.
  */
-final class Raster {
-    static final int SHADOW = 2048;
+public final class VoxelRenderer {
+    private static final int SHADOW = 2048;
     private static final int THREADS = Math.max(1, Math.min(12, Runtime.getRuntime().availableProcessors()));
 
-    int w, h;
+    private int w, h;
     private float[] depth, staticDepth;
     private int[] col, staticCol;
-    private BufferedImage image;
     private int[] out;
     private final float[] shadow = new float[SHADOW * SHADOW];
     private final int[] shadowCol = new int[SHADOW * SHADOW];
 
-    // Camera
-    double tx = 28, ty = 2, tz = 28, yaw = Math.toRadians(38), pitch = Math.toRadians(38), dist = 46;
-    private static final double FOV = Math.toRadians(32);
-    float camX, camY, camZ, rx, ry, rz, ux, uy, uz, fx, fy, fz, focal;
+    // The camera of the last still scene: position, then right, up and forward
+    private float camX, camY, camZ, rx, ry, rz, ux, uy, uz, fx, fy, fz, focal;
 
     // Sun: a fixed late-morning direction (pointing at the ground)
     private float sx = -.62f, sy = -.74f, sz = .34f;
     private final float[] sr = new float[3], su = new float[3];
-    private float sunScale = SHADOW / 84f, sunCx, sunCy;
+    private final float sunScale, sunCx, sunCy;
+
+    private int skyTop = 0x70A8D6, skyLow = 0xD0E0EC;
 
     private final Batch[] batches = new Batch[THREADS];
     { for (int i = 0; i < THREADS; i++) batches[i] = new Batch(); }
 
-    Raster() {
+    /** For a square map {@code size} tiles across, whose shadows must all fit. */
+    public VoxelRenderer(int size) {
+        float mid = size / 2f;
+        sunScale = SHADOW / (size * 1.5f);
         float l = (float) Math.sqrt(sx * sx + sy * sy + sz * sz);
         sx /= l; sy /= l; sz /= l;
         // right = sun x up, up = right x sun
         float a = sz, c = -sx, m = (float) Math.sqrt(a * a + c * c);
         sr[0] = a / m; sr[1] = 0; sr[2] = c / m;
         su[0] = sr[1] * sz - sr[2] * sy; su[1] = sr[2] * sx - sr[0] * sz; su[2] = sr[0] * sy - sr[1] * sx;
-        sunCx = 28 * sr[0] + 28 * sr[2] + 2 * sr[1];
-        sunCy = 28 * su[0] + 28 * su[2] + 2 * su[1];
+        sunCx = mid * sr[0] + mid * sr[2] + 2 * sr[1];
+        sunCy = mid * su[0] + mid * su[2] + 2 * su[1];
     }
 
-    void size(int w, int h) {
+    public synchronized void size(int w, int h) {
         if (w == this.w && h == this.h) return;
         this.w = w; this.h = h;
         depth = new float[w * h]; staticDepth = new float[w * h];
         col = new int[w * h]; staticCol = new int[w * h];
-        image = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
-        out = ((DataBufferInt) image.getRaster().getDataBuffer()).getData();
     }
 
-    void camera() {
-        double cp = Math.cos(pitch), sp = Math.sin(pitch), cy = Math.cos(yaw), syw = Math.sin(yaw);
+    private void aim(Camera c) {
+        double cp = Math.cos(c.pitch()), sp = Math.sin(c.pitch()), cy = Math.cos(c.yaw()), syw = Math.sin(c.yaw());
         fx = (float) (-syw * cp); fy = (float) -sp; fz = (float) (-cy * cp);
         rx = (float) cy; ry = 0; rz = (float) -syw;
         ux = ry * fz - rz * fy; uy = rz * fx - rx * fz; uz = rx * fy - ry * fx;
         if (uy < 0) { ux = -ux; uy = -uy; uz = -uz; }
-        camX = (float) (tx - fx * dist); camY = (float) (ty - fy * dist); camZ = (float) (tz - fz * dist);
-        focal = (float) (h / 2.0 / Math.tan(FOV / 2));
+        camX = (float) (c.x() - fx * c.dist()); camY = (float) (c.y() - fy * c.dist()); camZ = (float) (c.z() - fz * c.dist());
+        focal = (float) (h / 2.0 / Math.tan(Camera.FOV / 2));
     }
 
-    /** Where the ray through a pixel meets the scene, or null for sky. */
-    double[] pick(int px, int py) {
+    /** Sky colours at the top and bottom of the view; far ground fades towards the lower one. */
+    public synchronized void sky(int top, int low) { skyTop = top; skyLow = low; }
+
+    public int width() { return w; }
+    public int height() { return h; }
+
+    /** The point of the still scene drawn at a pixel, just inside its surface, or null for sky. */
+    public synchronized double[] pick(int px, int py) {
         if (staticDepth == null || px < 0 || py < 0 || px >= w || py >= h) return null;
         float iz = staticDepth[py * w + px];
         if (iz <= 0) return null;
-        float a = (px + .5f - w / 2f) / focal, b = -(py + .5f - h / 2f) / focal, z = 1 / iz;
+        float a = (px + .5f - w / 2f) / focal, b = -(py + .5f - h / 2f) / focal, z = 1 / iz + .01f;
         return new double[] { camX + (fx + rx * a + ux * b) * z, camY + (fy + uy * b) * z, camZ + (fz + rz * a + uz * b) * z };
     }
 
@@ -84,18 +91,26 @@ final class Raster {
     }
 
     /** Draws the static scene's shadows; call when a building or tree appears or goes. */
-    void renderShadows(List<Mesh> meshes) {
+    public synchronized void renderShadows(List<Mesh> meshes) {
         Arrays.fill(shadow, 0f);
         fill(meshes, true, shadow, shadowCol, SHADOW, SHADOW);
     }
 
-    void renderStatic(List<Mesh> meshes) {
-        camera();
+    /** Draws everything that stays put, as {@code camera} sees it. */
+    public synchronized void renderStatic(List<Mesh> meshes, Camera camera) {
+        aim(camera);
         Arrays.fill(staticDepth, 0f);
         fill(meshes, false, staticDepth, staticCol, w, h);
     }
 
-    BufferedImage renderFrame(List<Mesh> moving, double time) {
+    /**
+     * The still scene with {@code moving} on top, lit, at {@code time} seconds (for the water).
+     * Draws into {@code reuse} when it is the right size, else a new image.
+     */
+    public synchronized BufferedImage renderFrame(List<Mesh> moving, double time, BufferedImage reuse) {
+        BufferedImage image = reuse != null && reuse.getWidth() == w && reuse.getHeight() == h ? reuse
+            : new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+        out = ((DataBufferInt) image.getRaster().getDataBuffer()).getData();
         System.arraycopy(staticDepth, 0, depth, 0, depth.length);
         System.arraycopy(staticCol, 0, col, 0, col.length);
         fill(moving, false, depth, col, w, h);
@@ -214,7 +229,7 @@ final class Raster {
         float half = SHADOW / 2f;
         for (int y = y0; y < y1; y++) {
             float b = -(y + .5f - h / 2f) / focal, g = (float) y / h;
-            int sky = (int) (112 + 96 * g) << 16 | (int) (168 + 56 * g) << 8 | (int) (214 + 22 * g);
+            int sky = Mesh.mix(skyTop, skyLow, g);
             float dx0 = fx + ux * b, dy = fy + uy * b, dz0 = fz + uz * b;
             for (int x = 0, i = y * w; x < w; x++, i++) {
                 float iz = depth[i];
@@ -248,7 +263,7 @@ final class Raster {
                     else { float k = (float) ripple * 5; r += k; gg += k; bl += k; }
                 }
                 float haze = Math.max(0, Math.min(.28f, (z - 50) / 160f));
-                r += (190 - r) * haze; gg += (214 - gg) * haze; bl += (232 - bl) * haze;
+                r += (((skyLow >> 16) & 255) - r) * haze; gg += (((skyLow >> 8) & 255) - gg) * haze; bl += ((skyLow & 255) - bl) * haze;
                 out[i] = clamp(r) << 16 | clamp(gg) << 8 | clamp(bl);
             }
         }

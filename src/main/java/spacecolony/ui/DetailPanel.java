@@ -70,8 +70,11 @@ public class DetailPanel extends JPanel {
 
         engine.addListener(e -> {
             if (e instanceof EngineEvent.SelectionChanged
+             || e instanceof EngineEvent.BuildingSelected
              || e instanceof EngineEvent.WorldChanged
              || e instanceof EngineEvent.WorldReplaced) refresh();
+            // The selected building's card is near the top: bring it into sight.
+            if (e instanceof EngineEvent.BuildingSelected) scroll.getVerticalScrollBar().setValue(0);
         });
         refresh();
     }
@@ -190,10 +193,12 @@ public class DetailPanel extends JPanel {
             ledgerSiteId = s.id;
         }
         DayReport day = s.lastDay != null ? s.lastDay : BuildForecast.estimate(engine.world(), s);
+        Building picked = s.findBuilding(engine.selectedBuilding());
+        if (picked != null) content.add(buildingCard(s, picked, day, tech));
         ledger.update(s, day);
         content.add(ledger);
         content.add(Box.createVerticalStrut(6));
-        addLabel("Buildings  " + Construction.slotsUsed(s) + " of " + Construction.SLOTS + " slots",
+        addLabel("Buildings  " + s.buildings.size(),
             UiColors.FOREGROUND_DIM);
         for (int i = 0; i < s.buildings.size(); i++) {
             Building b = s.buildings.get(i);
@@ -203,10 +208,6 @@ public class DetailPanel extends JPanel {
                 techNote(b.type, tech).trim(), progressFraction(w, s, b), progressColor(b)));
         }
         content.add(Box.createVerticalStrut(8));
-        JButton build = new JButton("Build building...");
-        build.setName(TARGET_BUILD_BUILDING);
-        build.addActionListener(e -> spacecolony.ui.dialogs.BuildBuildingDialog.show(this, engine, s.id));
-        content.add(build);
         boolean hasShipyard = s.buildings.stream().anyMatch(b -> b.type == BuildingType.SHIPYARD && b.isOperational());
         if (hasShipyard) {
             JButton ship = new JButton("Build ship...");
@@ -219,7 +220,8 @@ public class DetailPanel extends JPanel {
     static final String FOUND_COLONY_LABEL = "Found colony…";
     // Component names the tutorial highlights (Plan 6 §5.4).
     public static final String TARGET = "detail";
-    public static final String TARGET_BUILD_BUILDING = "detail.buildBuilding";
+    /** The card for the building picked out in the colony view. */
+    public static final String TARGET_SELECTED = "detail.selected";
     public static final String TARGET_BUILD_SHIP = "detail.buildShip";
     public static final String TARGET_DISPATCH = "detail.dispatch";
     public static final String TARGET_FOUND_COLONY = "detail.foundColony";
@@ -454,12 +456,20 @@ public class DetailPanel extends JPanel {
         row.setOpaque(false);
         row.setAlignmentX(LEFT_ALIGNMENT);
         // The tile stands in for the text's indent.
-        row.add(wrappingText(text.stripLeading(), fg, techs.isEmpty() ? null : "Techs: " + techs), BorderLayout.CENTER);
+        JTextArea words = wrappingText(text.stripLeading(), fg, techs.isEmpty() ? null : "Techs: " + techs);
+        row.add(words, BorderLayout.CENTER);
         // The building's tile, pinned to the first line like the ⋯ button.
         JLabel icon = new JLabel(GameIcons.building(b.type, GameIcons.MEDIUM));
         icon.setName(TARGET_BUILDING_ICON_PREFIX + b.id);
         icon.setToolTipText(BuildingCatalog.displayName(b.type));
         icon.setBorder(BorderFactory.createEmptyBorder(0, 6, 0, 6));
+        // Clicking a row picks the building out in the colony view.
+        java.awt.event.MouseAdapter pick = new java.awt.event.MouseAdapter() {
+            @Override public void mousePressed(java.awt.event.MouseEvent e) { engine.selectBuilding(b.id); }
+        };
+        row.addMouseListener(pick);
+        words.addMouseListener(pick);
+        icon.addMouseListener(pick);
         JPanel iconWrap = new JPanel(new BorderLayout());
         iconWrap.setOpaque(false);
         iconWrap.add(icon, BorderLayout.NORTH);
@@ -485,10 +495,64 @@ public class DetailPanel extends JPanel {
         return row;
     }
 
+    /** The picked-out building: what it is, how it's doing, and a button for each thing to do with it (Plan 15 §5). */
+    private JPanel buildingCard(Site s, Building b, DayReport day, TechState tech) {
+        JPanel card = new JPanel() {
+            @Override public Dimension getMaximumSize() { return new Dimension(Integer.MAX_VALUE, getPreferredSize().height); }
+        };
+        card.setName(TARGET_SELECTED);
+        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
+        card.setBackground(UiColors.SELECTION);
+        card.setAlignmentX(LEFT_ALIGNMENT);
+        card.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(UiColors.INFO),
+            BorderFactory.createEmptyBorder(6, 8, 8, 8)));
+        BuildingOutcome o = day.outcome(s.buildings.indexOf(b));
+        JLabel title = new JLabel(BuildingCatalog.displayName(b.type) + (b.level == 0 ? "" : " L" + b.level));
+        title.setIcon(GameIcons.building(b.type, GameIcons.MEDIUM));
+        title.setIconTextGap(8);
+        title.setForeground(UiColors.FOREGROUND);
+        title.setFont(title.getFont().deriveFont(java.awt.Font.BOLD));
+        title.setAlignmentX(LEFT_ALIGNMENT);
+        card.add(title);
+        // The row's words without the name, which the title has already said.
+        String words = rowText(engine.world(), s, b, buildingText(b, o, day, tech)).strip();
+        words = words.startsWith(title.getText()) ? words.substring(title.getText().length()).strip() : words;
+        if (!words.isEmpty()) {
+            JTextArea state = wrappingText(words, buildingColor(b, o), null);
+            state.setAlignmentX(LEFT_ALIGNMENT);
+            card.add(state);
+        }
+        for (BuildingMenu.Action a : BuildingMenu.actions(engine, s, b, () -> this)) {
+            card.add(Box.createVerticalStrut(4));
+            // What it does, then what it costs, on two lines: together they are wider than the column.
+            JButton button = new JButton("<html><center>" + a.text().replaceFirst(" · ", "<br>") + "</center></html>");
+            button.setName(a.name());
+            button.setEnabled(a.whyNot() == null);
+            button.setToolTipText(a.tooltip());
+            button.setFocusable(false);
+            button.setAlignmentX(LEFT_ALIGNMENT);
+            button.setMaximumSize(new Dimension(Integer.MAX_VALUE, button.getPreferredSize().height));
+            button.addActionListener(e -> a.run().run());
+            card.add(button);
+        }
+        JPanel wrap = new JPanel(new BorderLayout()) {
+            @Override public Dimension getMaximumSize() { return new Dimension(Integer.MAX_VALUE, getPreferredSize().height); }
+        };
+        wrap.setOpaque(false);
+        wrap.setAlignmentX(LEFT_ALIGNMENT);
+        wrap.setBorder(BorderFactory.createEmptyBorder(0, 0, 8, 0));
+        wrap.add(card);
+        return wrap;
+    }
+
     /** Label-styled text that wraps at word boundaries to the column's width instead of widening it. */
     static JTextArea wrappingText(String text, java.awt.Color fg, String tooltip) {
         // The indent is a border, not the text's leading spaces, so wrapped lines line up with the first.
-        JTextArea area = new JTextArea(text.stripLeading());
+        JTextArea area = new JTextArea();
+        // A caret that follows its text scrolls the whole column to the last row on every refresh.
+        if (area.getCaret() instanceof javax.swing.text.DefaultCaret c)
+            c.setUpdatePolicy(javax.swing.text.DefaultCaret.NEVER_UPDATE);
+        area.setText(text.stripLeading());
         area.setLineWrap(true);
         area.setWrapStyleWord(true);
         area.setEditable(false);

@@ -23,14 +23,13 @@ import spacecolony.sim.Site;
 import spacecolony.sim.commands.SetRouteCommand;
 import spacecolony.ui.GoalsModal;
 import spacecolony.ui.SpaceColonyFrame;
-import spacecolony.ui.dialogs.BuildBuildingDialog;
 import spacecolony.ui.dialogs.DispatchShipDialog;
 import spacecolony.world.WorldGenerator;
 
 /**
  * Plan 12 screenshots: days-left gauges on colony cards, the Next goal readout and auto-pause
  * reason in the top bar, a supply route on the map, ship card and detail panel, the dispatch
- * dialog's route form, the Goals window and the electrolysis plant in the build dialog. Run via
+ * dialog's route form, the Goals window and the electrolysis plant. Run via
  * {@code ./gradlew funAndFlowShot}; screenshots land in build/playtest/plan12.
  */
 public class FunAndFlowDriver {
@@ -102,17 +101,7 @@ public class FunAndFlowDriver {
         PlayTestDriver.shot(goals.getRootPane(), "plan12-04-goals");
         SwingUtilities.invokeAndWait(goals::dispose);
 
-        JDialog[] build = new JDialog[1];
-        SwingUtilities.invokeAndWait(() -> {
-            build[0] = BuildBuildingDialog.create(frame[0], eng[0], "site-earth-hub");
-            build[0].setModal(false);
-            build[0].setVisible(true);
-            javax.swing.JList<?> list = find(build[0].getContentPane(), javax.swing.JList.class);
-            list.setSelectedIndex(list.getModel().getSize() - 1);
-        });
-        Thread.sleep(500);
-        PlayTestDriver.shot(build[0].getRootPane(), "plan12-05-build-electrolysis");
-        SwingUtilities.invokeAndWait(() -> { build[0].dispose(); frame[0].dispose(); });
+        SwingUtilities.invokeAndWait(() -> frame[0].dispose());
         System.exit(0);
     }
 

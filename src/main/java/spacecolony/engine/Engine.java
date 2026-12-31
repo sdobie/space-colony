@@ -34,7 +34,8 @@ public class Engine {
     private final List<EngineListener> listeners = new ArrayList<>();
     private Selection selection = Selection.NONE;
     private Speed speed = Speed.PAUSED;
-    private EngineEvent.ViewChanged.View view = EngineEvent.ViewChanged.View.SYSTEM_MAP;
+    private EngineEvent.ViewChanged.View view = EngineEvent.ViewChanged.View.COLONY_VIEW;
+    private int selectedBuilding;
     private boolean debugEnabled;
     private final long[] tickTimes = new long[64];   // ring of System.nanoTime() at each tick
     private int tickCount;
@@ -49,6 +50,8 @@ public class Engine {
 
     public World world() { return world; }
     public Selection selection() { return selection; }
+    /** Id of the building picked out in the selected colony, or 0. */
+    public int selectedBuilding() { return selectedBuilding; }
     public Speed speed() { return speed; }
     public EngineEvent.ViewChanged.View view() { return view; }
     public boolean debugEnabled() { return debugEnabled; }
@@ -119,6 +122,9 @@ public class Engine {
         fire(new EngineEvent.WorldChanged(world.tick));
     }
 
+    /** Orders given but not carried out: they take effect on the next day. */
+    public List<Command> queuedCommands() { return simulator.queued(); }
+
     public int commandQueueDepth() { return simulator.queueDepth(); }
 
     public void setPhaseObserver(PhaseObserver o) {
@@ -149,11 +155,13 @@ public class Engine {
         tickCount = 0;
         autoPause.clearReason();
         LOG.info(() -> "World replaced: seed=" + newWorld.seed + " tick=" + newWorld.tick);
+        selectBuilding(0);
         if (!Selection.NONE.equals(selection)) {
             selection = Selection.NONE;
             fire(new EngineEvent.SelectionChanged(Selection.NONE));
         }
         fire(new EngineEvent.WorldReplaced(newWorld.tick));
+        setView(EngineEvent.ViewChanged.View.COLONY_VIEW);
     }
 
     public void setDebugEnabled(boolean on) {
@@ -164,10 +172,21 @@ public class Engine {
         fire(new EngineEvent.DebugModeChanged(on));
     }
 
+    /** Selecting a colony also opens its view, even when it was selected already (Plan 15 §5). */
     public void setSelection(Selection s) {
-        if (s.equals(selection)) return;
-        selection = s;
-        fire(new EngineEvent.SelectionChanged(s));
+        if (!s.equals(selection)) {
+            selectBuilding(0);
+            selection = s;
+            fire(new EngineEvent.SelectionChanged(s));
+        }
+        if (s.kind() == Selection.Kind.SITE) setView(EngineEvent.ViewChanged.View.COLONY_VIEW);
+    }
+
+    /** Picks out one building of the selected colony; 0 for none. */
+    public void selectBuilding(int id) {
+        if (id == selectedBuilding) return;
+        selectedBuilding = id;
+        fire(new EngineEvent.BuildingSelected(id));
     }
 
     public void setSpeed(Speed s) {

@@ -72,11 +72,15 @@ class ConstructionCommandTest {
         assertEquals(FURNACE, hub.buildings.get(hub.buildings.size() - 1).type);
     }
 
-    @Test void eleventhBuildingIsRejected() {
+    @Test void onlyLandLimitsHowManyBuildings() {
         for (int i = 0; i < 5; i++) hub.addBuilding(new Building(HABITAT, 1));
         tick(new BuildBuildingCommand(HUB, FARM));
-        assertEquals(10, hub.buildings.size());
-        assertTrue(rejections().contains("No free building slot (10 of 10)"), rejections().toString());
+        assertEquals(11, hub.buildings.size());
+        while (Placement.place(w, hub, SHIPYARD) != null) { }
+        hub.stockpile.put(Resource.METAL, 500.0);
+        hub.stockpile.put(Resource.COMPONENTS, 500.0);
+        tick(new BuildBuildingCommand(HUB, SHIPYARD));
+        assertTrue(rejections().contains("No room left at Earth Hub for a shipyard"), rejections().toString());
     }
 
     @Test void newFarmFinishesAfterItsBuildTimeThenProduces() {
@@ -120,7 +124,7 @@ class ConstructionCommandTest {
         assertEquals(48.0, stock(Resource.COMPONENTS), 1e-9);
     }
 
-    @Test void cancelANewBuildingRefundsAllAndFreesTheSlot() {
+    @Test void cancelANewBuildingRefundsAllAndFreesTheLand() {
         tick(new BuildBuildingCommand(HUB, FARM));
         Building farm = hub.buildings.get(hub.buildings.size() - 1);
         tick(new CancelConstructionCommand(HUB, farm.id));
@@ -138,7 +142,7 @@ class ConstructionCommandTest {
         assertEquals(100.0, stock(Resource.METAL), 1e-9);
     }
 
-    @Test void demolishRefundsHalfAndFreesTheSlot() {
+    @Test void demolishRefundsHalfAndFreesTheLand() {
         Building yard = first(SHIPYARD);
         tick(new DemolishBuildingCommand(HUB, yard.id));
         assertFalse(hub.buildings.contains(yard));

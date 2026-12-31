@@ -16,15 +16,11 @@ import java.util.Set;
 public final class Construction {
     private Construction() {}
 
-    /** Building slots per colony; buildings under construction use one too. */
-    public static final int SLOTS = 10;
     public static final int MAX_LEVEL = 5;
     /** An upgrade to level L costs the type's upgrade base × L × this. */
     static final double UPGRADE_STEP = 0.5;
     static final double REPAIR = 0.25;
     static final double DEMOLISH_REFUND = 0.5;
-
-    public static int slotsUsed(Site s) { return s.buildings.size(); }
 
     public static BuildCost buildCost(BuildingType t) { return BuildingCatalog.get(t).cost(); }
 
@@ -63,11 +59,13 @@ public final class Construction {
         return new EnumMap<>(step.resources());
     }
 
-    /** Why {@code s} can't start a new {@code t} now, or null. */
+    /** Why {@code s} can't pay for a new {@code t} now, or null. Where it fits is {@link Placement}'s business. */
     public static String whyNotBuild(Site s, BuildingType t) {
-        if (slotsUsed(s) >= SLOTS) return "No free building slot (" + slotsUsed(s) + " of " + SLOTS + ")";
-        return shortfallText(buildCost(t), s.stockpile);
+        return whyNotBuild(s.stockpile, t);
     }
+
+    /** As {@link #whyNotBuild(Site, BuildingType)} with {@code stock} to spend. */
+    public static String whyNotBuild(Map<Resource, Double> stock, BuildingType t) { return shortfallText(buildCost(t), stock); }
 
     public static String whyNotUpgrade(Site s, Building b) {
         if (b.level == 0 || b.isUnderConstruction()) return "Under construction";

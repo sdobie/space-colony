@@ -16,13 +16,13 @@ import javax.swing.Scrollable;
 import spacecolony.sim.BuildingCatalog;
 import spacecolony.sim.BuildingSpec;
 import spacecolony.sim.BuildingType;
-import spacecolony.sim.Construction;
+import spacecolony.sim.Footprint;
 import spacecolony.sim.Resource;
 import spacecolony.sim.Site;
 import spacecolony.sim.TechState;
 import spacecolony.sim.economy.BuildForecast;
 
-/** The build dialog's right-hand card: what a building does, and what it would do here. */
+/** The build bar's card: what a building does, and what it would do here. */
 public class BuildingInfoPanel extends JPanel implements Scrollable {
     public static final String NAME = "build.info";
     public static final String COST = "build.cost";
@@ -63,7 +63,7 @@ public class BuildingInfoPanel extends JPanel implements Scrollable {
         repaint();
     }
 
-    /** Cost against the colony's stock, build time and slots (Plan 8 §4). */
+    /** Cost against the colony's stock, build time and land (Plan 8 §4, Plan 15 §5). */
     private JPanel costBlock(BuildForecast f, Site site) {
         JPanel grid = new JPanel(new java.awt.GridBagLayout());
         grid.setName(COST);
@@ -87,9 +87,8 @@ public class BuildingInfoPanel extends JPanel implements Scrollable {
         int days = f.cost().days();
         addRow(grid, c, row++, "Build time",
             days + (days == 1 ? " day" : " days") + ", ready in about " + (days + 1), UiColors.FOREGROUND);
-        int used = Construction.slotsUsed(site);
-        addRow(grid, c, row, "Slots", used + " of " + Construction.SLOTS + " used",
-            used >= Construction.SLOTS ? UiColors.ERROR : UiColors.FOREGROUND);
+        Footprint plot = Footprint.of(f.type());
+        addRow(grid, c, row, "Land", plot.w() + " × " + plot.d() + " tiles", UiColors.FOREGROUND);
         grid.setMaximumSize(new Dimension(Integer.MAX_VALUE, grid.getPreferredSize().height));
         return grid;
     }
@@ -205,7 +204,7 @@ public class BuildingInfoPanel extends JPanel implements Scrollable {
         if (c instanceof java.awt.Container k) for (Component child : k.getComponents()) collect(child, sb);
     }
 
-    // Scrollable: fit the dialog's width and scroll only vertically.
+    // Scrollable: fit the card's width and scroll only vertically.
     @Override public Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
     @Override public int getScrollableUnitIncrement(java.awt.Rectangle r, int o, int d) { return 16; }
     @Override public int getScrollableBlockIncrement(java.awt.Rectangle r, int o, int d) { return r.height; }

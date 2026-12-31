@@ -191,7 +191,7 @@ class PanelSmokeTest {
             p.setSize(330, 900);
             paintToImage(p, 330, 900);
             String text = allText(p);
-            assertTrue(text.contains("Buildings  6 of 10 slots"), text);
+            assertTrue(text.contains("Buildings  6"), text);
             assertTrue(text.contains("Farm   building, 3 days left"), text);
             assertTrue(text.contains("Mine L1 → L2"), text);
             assertTrue(text.contains("(upgrading, 2 d)"), text);
@@ -381,5 +381,61 @@ class PanelSmokeTest {
         } finally {
             g.dispose();
         }
+    }
+
+    @Test
+    void selectedBuilding_getsACardWithItsActions() throws Exception {
+        Edt.run(() -> {
+            Engine engine = new Engine(WorldGenerator.generate(1L));
+            DetailPanel panel = new DetailPanel(engine);
+            engine.setSelection(Selection.site("site-earth-hub"));
+            assertNull(named(panel, DetailPanel.TARGET_SELECTED));
+            engine.selectBuilding(2);
+            java.awt.Container card = (java.awt.Container) named(panel, DetailPanel.TARGET_SELECTED);
+            javax.swing.JButton upgrade = (javax.swing.JButton) named(card, BuildingMenu.UPGRADE);
+            assertTrue(upgrade.isEnabled());
+            assertNotNull(named(card, BuildingMenu.DEMOLISH));
+            upgrade.doClick();
+            engine.tick();
+            assertTrue(engine.world().findSite("site-earth-hub").findBuilding(2).isUnderConstruction());
+            assertNotNull(named((java.awt.Container) named(panel, DetailPanel.TARGET_SELECTED), BuildingMenu.CANCEL));
+            engine.setSelection(Selection.body("earth"));
+            assertEquals(0, engine.selectedBuilding());
+        });
+    }
+
+    @Test
+    void refreshing_leavesTheColumnWhereItWasScrolled() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeFalse(java.awt.GraphicsEnvironment.isHeadless());
+        javax.swing.JFrame[] frame = new javax.swing.JFrame[1];
+        javax.swing.JScrollPane[] scroll = new javax.swing.JScrollPane[1];
+        try {
+            Edt.run(() -> {
+                Engine engine = new Engine(WorldGenerator.generate(1L));
+                DetailPanel panel = new DetailPanel(engine);
+                frame[0] = new javax.swing.JFrame();
+                frame[0].add(panel);
+                frame[0].setSize(340, 300);
+                frame[0].setVisible(true);
+                engine.setSelection(Selection.site("site-earth-hub"));
+                engine.selectBuilding(2);
+                scroll[0] = (javax.swing.JScrollPane) panel.getComponent(0);
+            });
+            for (int i = 0; i < 5; i++) { Thread.sleep(60); Edt.run(() -> {}); }
+            Edt.run(() -> assertEquals(0, scroll[0].getVerticalScrollBar().getValue()));
+        } finally {
+            Edt.run(() -> { if (frame[0] != null) frame[0].dispose(); });
+        }
+    }
+
+    private static java.awt.Component named(java.awt.Container c, String name) {
+        for (java.awt.Component k : c.getComponents()) {
+            if (name.equals(k.getName())) return k;
+            if (k instanceof java.awt.Container kc) {
+                java.awt.Component hit = named(kc, name);
+                if (hit != null) return hit;
+            }
+        }
+        return null;
     }
 }

@@ -19,9 +19,9 @@ import spacecolony.sim.Resource;
 public final class GameIcons {
     /** Next to text in lists, ledgers and forms. */
     public static final int SMALL = 14;
-    /** Building rows in the detail panel and the build dialog's list. */
+    /** Building rows in the detail panel. */
     public static final int MEDIUM = 20;
-    /** The build dialog's card title. */
+    /** The build bar's card title. */
     public static final int LARGE = 32;
 
     private GameIcons() {}

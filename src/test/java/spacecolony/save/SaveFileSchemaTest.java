@@ -229,4 +229,38 @@ class SaveFileSchemaTest {
         assertEquals(30.0, back.findShip("h1").tank.get(Resource.HYDROGEN));
         assertEquals(ShipState.IDLE, back.findShip("h1").state);
     }
+
+    /** Plan 15 §8: v10 saves where each building stands. */
+    @Test void v10_roundTripsPositions() throws Exception {
+        World w = WorldGenerator.generate(6L);
+        Building yard = w.findSite("site-earth-hub").buildings.get(4);
+        yard.turn = 2;
+        String json = SaveFile.toJson(w);
+        Building back = SaveFile.fromJson(json).findSite("site-earth-hub").buildings.get(4);
+        assertTrue(back.isPlaced());
+        assertEquals(yard.x, back.x);
+        assertEquals(yard.z, back.z);
+        assertEquals(2, back.turn);
+        assertEquals(json, SaveFile.toJson(SaveFile.fromJson(json)));
+    }
+
+    @Test void v9_buildingsAreFoundASpot_theSameOneEveryTime() throws Exception {
+        World w = WorldGenerator.generate(6L);
+        Site hub = w.findSite("site-earth-hub");
+        for (BuildingType t : new BuildingType[] {BuildingType.REFINERY, BuildingType.FACTORY, BuildingType.RESEARCH_LAB,
+            BuildingType.FARM, BuildingType.MINE}) hub.addBuilding(new Building(t, 1));
+        String v9 = SaveFile.toJson(w)
+            .replace("\"schemaVersion\": " + SaveFile.SCHEMA_VERSION, "\"schemaVersion\": 9")
+            .replaceAll(",\\s*\"(x|z|turn)\": -?[0-9]+", "");
+        assertFalse(v9.contains("\"turn\""));
+        World back = SaveFile.fromJson(v9);
+        assertEquals(10, back.findSite("site-earth-hub").buildings.size());
+        spacecolony.sim.PlacementTest.assertLegal(back, back.findSite("site-earth-hub"));
+        assertEquals(SaveFile.toJson(back), SaveFile.toJson(SaveFile.fromJson(v9)));
+    }
+
+    @Test void v1_buildingsAreFoundASpot() throws Exception {
+        World w = SaveFile.fromJson(v1Sample());
+        for (Body b : w.bodies) for (Site s : b.sites) for (Building x : s.buildings) assertTrue(x.isPlaced());
+    }
 }

@@ -26,6 +26,7 @@ public final class WorldGenerator {
         start.addBuilding(new Building(BuildingType.MINE, 1));
         start.addBuilding(new Building(BuildingType.POWER_PLANT, 1));
         start.addBuilding(new Building(BuildingType.SHIPYARD, 1));
+        Placement.placeAll(w, start);
         start.stockpile.put(Resource.FOOD, 200.0);
         start.stockpile.put(Resource.WATER, 200.0);
         start.stockpile.put(Resource.METAL, 100.0);

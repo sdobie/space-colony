@@ -32,6 +32,7 @@ import javax.swing.table.DefaultTableModel;
 import spacecolony.debug.DebugController;
 import spacecolony.debug.DebugMenu;
 import spacecolony.engine.Speed;
+import spacecolony.options.ColonyDetail;
 import spacecolony.options.Options;
 import spacecolony.ui.FileMenu;
 import spacecolony.ui.UiColors;
@@ -55,6 +56,7 @@ public final class OptionsDialog extends JPanel {
     private final JCheckBox startMaximized = new JCheckBox("Start maximized");
     private final JComboBox<Integer> uiScale = combo(Options.UI_SCALES,
         p -> p == 0 ? "Automatic" : p + "%");
+    private final JComboBox<ColonyDetail> colonyDetail = combo(List.of(ColonyDetail.values()), ColonyDetail::label);
     private final JCheckBox startInDebug = new JCheckBox("Start in debug mode");
     private final JComboBox<Level> logLevel = combo(Options.LOG_LEVELS, Level::getName);
     final JTable controls = new JTable();
@@ -84,6 +86,8 @@ public final class OptionsDialog extends JPanel {
                                      : "Takes effect the next time the game starts.");
         note.setForeground(UiColors.FOREGROUND_DIM);
         row(display, 3, null, note);
+        row(display, 4, "Colony detail:", colonyDetail);
+        colonyDetail.setToolTipText("Fast draws a quarter of the pixels, for slower computers");
         if (MAC) uiScale.setEnabled(false);
         tabs.addTab("Display", display);
 
@@ -143,6 +147,7 @@ public final class OptionsDialog extends JPanel {
         showSplash.setSelected(o.showSplash());
         startMaximized.setSelected(o.startMaximized());
         uiScale.setSelectedItem(o.uiScalePercent());
+        colonyDetail.setSelectedItem(o.colonyDetail());
         startInDebug.setSelected(o.startInDebug());
         logLevel.setSelectedItem(o.logLevel());
         pauseWhen.forEach((g, box) -> box.setSelected(o.autoPause().contains(g)));
@@ -152,7 +157,8 @@ public final class OptionsDialog extends JPanel {
         return new Options((Speed) startSpeed.getSelectedItem(), (Integer) autosave.getSelectedItem(),
             confirmQuit.isSelected(), showSplash.isSelected(), startMaximized.isSelected(),
             (Integer) uiScale.getSelectedItem(), startInDebug.isSelected(),
-            (Level) logLevel.getSelectedItem(), tutorialCompleted, pausing());
+            (Level) logLevel.getSelectedItem(), tutorialCompleted, pausing(),
+            (ColonyDetail) colonyDetail.getSelectedItem());
     }
 
     private java.util.Set<AutoPauseGroup> pausing() {
@@ -171,6 +177,12 @@ public final class OptionsDialog extends JPanel {
         rows.add(new String[] {"Load…", text(FileMenu.LOAD_KEY)});
         rows.add(new String[] {"Quit", text(FileMenu.QUIT_KEY)});
         rows.add(new String[] {"Game speed", "⏸ 1× 4× 16× buttons in the top bar"});
+        rows.add(new String[] {"Colony: move", "Drag, or W A S D"});
+        rows.add(new String[] {"Colony: turn", "Right-drag, or Q and E"});
+        rows.add(new String[] {"Colony: zoom", "Mouse wheel, or + and -"});
+        rows.add(new String[] {"Colony: turn a building before placing it", "R"});
+        rows.add(new String[] {"Colony: place several", "Shift+click"});
+        rows.add(new String[] {"Colony: stop placing", "Escape"});
         rows.add(new String[] {"Toggle debug mode", text(DebugController.TOGGLE_KEY)});
         rows.add(new String[] {"Debug: step one tick (paused)", text(DebugController.STEP_KEY)});
         rows.add(new String[] {"Debug: run N ticks", text(DebugMenu.RUN_N_KEY)});

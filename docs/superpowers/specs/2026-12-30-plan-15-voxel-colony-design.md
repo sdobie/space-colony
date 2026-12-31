@@ -1,7 +1,7 @@
 # Plans 15 to 18: The Colony Comes to Life
 
 **Date:** 2026-12-30
-**Status:** Proposed. Merging this approves the direction, the defaults in §10, and Plan 15's task list.
+**Status:** Approved (PR #57, merged 2026-12-30). Plan 15 is implemented; Plans 16 to 18 follow.
 **Predecessor:** Plan 14 (PR #56, save schema v9).
 **Origin:** Steve, 2026-12-30: the game isn't visually interesting enough, and what the player does isn't tied to much on screen. The game should open with building a sustainable colony at Earth Hub while researching towards a spaceport, before any colonization. The colony should fill the centre of the screen as a 3D voxel world like Timberborn's, with buildings placed in it as they are created.
 
@@ -168,7 +168,7 @@ Every one of these reads the simulation and none of them changes it, so a game s
 
 **Old saves** load. Their buildings are put on good spots, and Plan 16 treats their opening as done, turning shipyards into spaceports.
 
-The prototype in `src/test/java/spacecolony/prototype` is a sketch: Plan 15 moves its good parts into these classes with tests and deletes it.
+The prototype was a sketch, since deleted: Plan 15 moved its good parts into these classes with tests.
 
 ## 9. Testing
 
