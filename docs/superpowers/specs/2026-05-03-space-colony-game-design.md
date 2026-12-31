@@ -73,13 +73,17 @@ A site holds a list of **Buildings**. Each building has a type and a level. Buil
 - FARM — produces FOOD, consumes WATER + ENERGY
 - MINE — produces ORE / SILICATE / ICE depending on body and yield
 - REFINERY — converts ORE → METAL, ICE → WATER
+- WATER_PUMP — draws WATER from a river; stands with its front row of tiles in it, so only on Earth (Plan 16)
 - FACTORY — converts METAL + SILICATE → COMPONENTS (Plan 8). Level 1 costs METAL only, so a colony out of COMPONENTS can recover; upgrades still cost COMPONENTS
 - POWER_PLANT — produces ENERGY (solar; output scales with distance from sun)
-- SHIPYARD — required to build/dock ships at this site
+- SPACEPORT (SHIPYARD before Plan 16) — levels 1 to 3 are its stages: pad, gantry and tower, fuel and hangar. Stage 3 can launch the first rocket and build ships; levels 4 and 5 build them faster
+- LANDING_PAD — comes free with a founded colony; can't be ordered (Plan 16)
 - RESEARCH_LAB — produces research points
 - ELECTROLYZER ("Electrolysis plant", Plan 12) — splits 2 ICE into 1 HYDROGEN per level, draws 4 power per level, runs after refineries
 
-Every building stands on the land (Plan 15). `world.ColonyMap` gives each colony a 56 × 56 tile map from the game's seed, and `sim.Placement` decides where a building may go: its footprint (`sim.Footprint`) must be flat, dry, inside the map and clear of other buildings, and a mine needs ore close by. A building keeps its tile and quarter turn (`x`, `z`, `turn`). There are no slots and no adjacency bonuses: land, materials and power are the limits.
+Every building stands on the land (Plan 15). `world.ColonyMap` gives each colony a 56 × 56 tile map from the game's seed, and `sim.Placement` decides where a building may go: its footprint (`sim.Footprint`) must be flat, dry, inside the map and clear of other buildings, and a mine needs ore close by. A building keeps its tile and quarter turn (`x`, `z`, `turn`). There are no slots: land, materials, power and people are the limits. The ground matters (Plan 16): a mine gives more with more ore tiles in reach, a farm gives 25% more near water (`Placement.groundFactor`).
+
+Buildings need workers (Plan 16, `sim.Workforce`). Everyone in a colony works, each building wants a fixed number of people per level, and one that is short of them makes that much less. The player can set a building to get its people first or last; otherwise pumps, farms and power come before the rest. The refinery, factory, fuel plants and spaceport wait for research (`sim.Unlocks`).
 
 Per-level rates, power draw and player-facing descriptions live in `sim.BuildingCatalog` (Plan 7); `sim.economy.SiteEconomy` computes a colony's day from them. Costs, build times, upgrades, repair and demolition (Plan 8): see `sim.Construction` and `BuildingCatalog`. A FACTORY makes COMPONENTS from METAL + SILICATE. Demolishing the last working mine, farm, factory, power plant or metal or water maker warns first (Plan 14).
 
@@ -121,7 +125,7 @@ A discrete fleet. Each ship is its own entity with:
 
 **Supply routes** (Plan 12, `2026-12-13-plan-12-fun-and-flow-design.md`): a hauler or tanker can run a standing round trip between two colonies, loading an outbound manifest at home and an optional return manifest away. It leaves when the load is aboard (or after 5 days with what's there), and takes its return fuel at home. Short of fuel, it waits loaded and leaves by itself once its tank covers the trip (from home, the round trip), with a ROUTE_HALTED event after 5 days (Plan 13, `2026-12-26-plan-13-fuel-for-supply-routes-design.md`). The player can edit or stop it while it is home.
 
-Ships are built at SHIPYARD sites (Plan 10): METAL and COMPONENTS paid from the colony up front (explorer 15/5, hauler 30/10, tanker 35/10, colonizer 60/20), then 10, 20, 25 or 40 work-days; a shipyard builds one ship at a time and does its level in work each day.
+No ship can be built before the first launch (§3.11). Ships are built at SPACEPORT sites with all three stages (Plan 10, Plan 16): METAL and COMPONENTS paid from the colony up front (explorer 15/5, hauler 30/10, tanker 35/10, colonizer 60/20), then 10, 20, 25 or 40 work-days; a spaceport builds one ship at a time and does its level in work each day.
 
 ### 3.8 Tech tree
 
@@ -147,6 +151,16 @@ Damaged buildings (power plants included) need Plan 8's repair. Each event's mes
 Effects are concrete state mutations and are emitted to the event log.
 
 **Stuck colonies** (Plan 14, `2026-12-28-plan-14-dead-end-colonies-design.md`): a colony that for 5 days can't afford any building or needed repair, builds nothing and makes no METAL or COMPONENTS raises COLONY_STUCK. The first time it is Earth Hub, Earth sends one emergency shipment (100 METAL, 50 COMPONENTS, 400 FOOD, 400 WATER, 100 BIOMASS) that lands 5 days later (AID_ARRIVED). See `sim.DeadEnd`.
+
+### 3.11 The road to space (Plan 16)
+
+A game opens with 40 people, a depot by a river and no buildings. `sim.Road` holds three chapters, shown on a card in the left column; finishing one brings a shipment of materials from Earth:
+
+1. **Foothold** — a pump, a farm, power and a habitat; 60 people; food and water steady. No random events strike yet.
+2. **Standing on its own** — a mine, metal, a lab, a factory; 200 people; 30 steady days of food, water and power.
+3. **Reaching up** — Rocketry and Orbital Launch, the spaceport's three stages, 60 fuel, and the Launch button.
+
+The launch opens the solar system: ships, supply routes and new colonies. Played well it comes around day 230 to 330. Saves from before v11 load with space already open. `./gradlew openingReport` plays the opening with each play-tester style and prints how they fared.
 
 ## 4. Architecture
 
@@ -259,18 +273,18 @@ No `Math.random()` anywhere in `sim` or `world`. All randomness goes through a `
 Top-level frame `SpaceColonyApp extends JFrame` with `BorderLayout`:
 
 - **NORTH** — `TopBar`: tick counter, in-game date, speed buttons (⏸ 1× 4× 16×), credits, menu (Save / Load / New / Tech / Goals / Debug).
-- **WEST** — `ColonyListPanel`: scrollable list of all sites and ships, color-coded for warnings. Click selects.
+- **WEST** — `ColonyListPanel`: `RoadCard` (the current chapter and its steps, until space is open) over a scrollable list of all sites and ships, color-coded for warnings. Click selects.
 - **CENTER** — `MainViewPanel`: Colony (`ColonyViewPanel`, the default), Planet (`BodyViewPanel`) and Solar system (`SystemMapPanel`) tabs.
 - **EAST** — `DetailPanel`: contextual detail for current selection. Includes `SphereMiniRenderer` for body selections.
 - **SOUTH** — `EventStripPanel`: recent events, color-coded by severity.
 
 ### 7.0 ColonyViewPanel (Plan 15)
 
-The selected colony as a 3D voxel world: drag to pan, right-drag to turn, wheel to zoom. `BuildBar` along the bottom lists the buildings with their costs, and hovering shows the forecast. Picking one shows a ghost that is green where it can stand and red, with the reason, where it can't; R turns it, click builds, Shift-click builds several, Esc cancels. Clicking a building selects it, and `DetailPanel` shows its card with upgrade, repair, cancel and demolish. *Colony detail* in Options trades sharpness for speed.
+The selected colony as a 3D voxel world: drag to pan, right-drag to turn, wheel to zoom. `BuildBar` along the bottom lists the buildings with their costs, and hovering shows the forecast. Picking one shows a ghost that is green where it can stand and red, with the reason, where it can't; R turns it, click builds, Shift-click builds several, Esc cancels. Buildings that wait for research show a padlock and say which. The camera follows the first launch until the player moves it. Clicking a building selects it, and `DetailPanel` shows its card with upgrade, repair, cancel and demolish. *Colony detail* in Options trades sharpness for speed.
 
 ### 7.1 SystemMapPanel
 
-Custom `paintComponent` renders: starfield, sun, faint orbit circles, bodies at current positions, in-transit ships moving along straight lines, site markers on bodies. Mouse: click body to select, right-click for context menu, scroll to zoom (1×–8×), drag to pan. Repaints on tick + interaction (interaction throttled, mirroring `planet-map`).
+Look only, with a banner saying so, until the first launch (Plan 16). Custom `paintComponent` renders: starfield, sun, faint orbit circles, bodies at current positions, in-transit ships moving along straight lines, site markers on bodies. Mouse: click body to select, right-click for context menu, scroll to zoom (1×–8×), drag to pan. Repaints on tick + interaction (interaction throttled, mirroring `planet-map`).
 
 ### 7.2 BodyViewPanel
 
