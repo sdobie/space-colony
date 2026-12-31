@@ -8,13 +8,13 @@ import spacecolony.sim.economy.BuildingOutcome;
 import spacecolony.sim.economy.DayReport;
 import spacecolony.sim.economy.Limit;
 import spacecolony.sim.economy.SiteEconomy;
-import spacecolony.world.WorldGenerator;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Plan 10 §4.3: the fuel plant brews SYNFUEL from BIOMASS, after the farms. */
 class FuelPlantTest {
     private static Site site(World w, List<Building> buildings, double biomass, double water) {
         Site s = new Site("site-x", "X", "mars", 0, 0, 100);
+        s.population = 100; // enough hands for anything here
         for (Building b : buildings) s.addBuilding(b);
         s.stockpile.put(Resource.BIOMASS, biomass);
         s.stockpile.put(Resource.WATER, water);
@@ -28,7 +28,7 @@ class FuelPlantTest {
     }
 
     @Test void oneBiomassIn_twoSynfuelOut_perLevel() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Site s = site(w, List.of(new Building(BuildingType.POWER_PLANT, 3), new Building(BuildingType.FUEL_PLANT, 2)), 50, 0);
         Map<Resource, Double> stock = new EnumMap<>(s.stockpile);
         run(w, s, stock);
@@ -37,7 +37,7 @@ class FuelPlantTest {
     }
 
     @Test void farmsTakeTheirBiomassFirst() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         // The fuel plant is listed first, but still waits for the farm.
         Site s = site(w, List.of(new Building(BuildingType.POWER_PLANT, 3), new Building(BuildingType.FUEL_PLANT, 1),
                                  new Building(BuildingType.FARM, 1)), 5.7, 10);
@@ -52,7 +52,7 @@ class FuelPlantTest {
     }
 
     @Test void reserve_countsDamagedFarms_andEveryLevel() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Building broken = new Building(BuildingType.FARM, 3);
         broken.enabled = false;
         Site s = site(w, List.of(new Building(BuildingType.POWER_PLANT, 5), new Building(BuildingType.FUEL_PLANT, 2), broken), 15, 0);
@@ -64,7 +64,7 @@ class FuelPlantTest {
     }
 
     @Test void noFarms_noReserve_shortInput() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Site s = site(w, List.of(new Building(BuildingType.POWER_PLANT, 3), new Building(BuildingType.FUEL_PLANT, 1)), 0.4, 0);
         Map<Resource, Double> stock = new EnumMap<>(s.stockpile);
         DayReport d = run(w, s, stock);
@@ -73,7 +73,7 @@ class FuelPlantTest {
     }
 
     @Test void farmDamagedForWeeks_growsFoodAgainOnceRepaired() {
-        World w = WorldGenerator.generate(5L);
+        World w = Worlds.established(5L);
         w.randomEventsEnabled = false;
         Site hub = w.findSite("site-earth-hub");
         hub.addBuilding(new Building(BuildingType.FUEL_PLANT, 3));
@@ -89,14 +89,14 @@ class FuelPlantTest {
     }
 
     @Test void noBiomass_isIdle() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Site s = site(w, List.of(new Building(BuildingType.POWER_PLANT, 3), new Building(BuildingType.FUEL_PLANT, 1)), 0, 0);
         DayReport d = run(w, s, new EnumMap<>(s.stockpile));
         assertEquals(Limit.NO_INPUT, d.outcome(1).limit());
     }
 
     @Test void brownout_slowsIt() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Site s = site(w, List.of(new Building(BuildingType.FUEL_PLANT, 1)), 50, 0);
         Map<Resource, Double> stock = new EnumMap<>(s.stockpile);
         run(w, s, stock);

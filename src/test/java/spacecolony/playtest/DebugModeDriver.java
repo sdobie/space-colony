@@ -28,7 +28,7 @@ import spacecolony.engine.Selection;
 import spacecolony.sim.EventKind;
 import spacecolony.ui.EventStripPanel;
 import spacecolony.ui.SpaceColonyFrame;
-import spacecolony.world.WorldGenerator;
+import spacecolony.sim.Worlds;
 
 /**
  * Drives debug mode through the real window (Plan 5 design §7.5 debug steps). Requires a
@@ -53,7 +53,7 @@ public class DebugModeDriver {
         ExceptionLog exceptions = new ExceptionLog(20);
 
         SwingUtilities.invokeAndWait(() -> {
-            engine = new Engine(WorldGenerator.generate(1L));
+            engine = new Engine(Worlds.established(1L));
             frame = new SpaceColonyFrame(engine, exceptions);
             CrashHandler.install(new CrashHandler(exceptions, engine::debugEnabled, frame::showCrashDialog));
             frame.setVisible(true);

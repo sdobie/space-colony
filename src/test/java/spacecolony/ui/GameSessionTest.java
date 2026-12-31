@@ -13,7 +13,7 @@ import spacecolony.engine.Speed;
 import spacecolony.save.SaveFile;
 import spacecolony.save.SaveSlots;
 import spacecolony.testutil.Edt;
-import spacecolony.world.WorldGenerator;
+import spacecolony.sim.Worlds;
 import static org.junit.jupiter.api.Assertions.*;
 
 class GameSessionTest {
@@ -44,7 +44,7 @@ class GameSessionTest {
     void slotName_transitions(@TempDir Path dir) throws Exception {
         Edt.run(() -> {
             SaveSlots slots = new SaveSlots(dir);
-            GameSession s = session(new Engine(WorldGenerator.generate(1L)), slots, new Calls(), true, true);
+            GameSession s = session(new Engine(Worlds.established(1L)), slots, new Calls(), true, true);
             assertNull(s.currentSlot());
             s.onSavedAs("colony");                    assertEquals("colony", s.currentSlot());
             s.onNewGame();                            assertNull(s.currentSlot());
@@ -59,10 +59,10 @@ class GameSessionTest {
     void quit_writesAutosave_thenExits(@TempDir Path dir) throws Exception {
         Calls c = new Calls();
         SaveSlots slots = new SaveSlots(dir);
-        SaveFile.save(WorldGenerator.generate(1L), slots.slotPath("colony"));
+        SaveFile.save(Worlds.established(1L), slots.slotPath("colony"));
         String named = Files.readString(slots.slotPath("colony"));
         Edt.run(() -> {
-            Engine engine = new Engine(WorldGenerator.generate(1L));
+            Engine engine = new Engine(Worlds.established(1L));
             engine.world().tick = 55;
             GameSession s = session(engine, slots, c, true, true);
             s.onSavedAs("colony");
@@ -76,7 +76,7 @@ class GameSessionTest {
     @Test
     void quit_unnamedGame_writesUnnamedAutosave(@TempDir Path dir) throws Exception {
         Calls c = new Calls();
-        Edt.run(() -> session(new Engine(WorldGenerator.generate(1L)), new SaveSlots(dir), c, true, true).quit());
+        Edt.run(() -> session(new Engine(Worlds.established(1L)), new SaveSlots(dir), c, true, true).quit());
         assertTrue(Files.exists(dir.resolve("_autosave.json")));
         assertEquals(List.of(0), c.exits());
     }
@@ -85,7 +85,7 @@ class GameSessionTest {
     void quit_cancelled_doesNothing_andStaysPaused(@TempDir Path dir) throws Exception {
         Calls c = new Calls();
         Edt.run(() -> {
-            Engine engine = new Engine(WorldGenerator.generate(1L));
+            Engine engine = new Engine(Worlds.established(1L));
             engine.setSpeed(Speed.X4);
             session(engine, new SaveSlots(dir), c, false, true).quit();
             assertEquals(Speed.PAUSED, engine.speed());
@@ -99,13 +99,13 @@ class GameSessionTest {
         Path blocker = dir.resolve("f");
         Files.writeString(blocker, "x");
         Calls declined = new Calls();
-        Edt.run(() -> session(new Engine(WorldGenerator.generate(1L)),
+        Edt.run(() -> session(new Engine(Worlds.established(1L)),
             new SaveSlots(blocker.resolve("saves")), declined, true, false).quit());
         assertEquals(1, declined.prompts().size());
         assertTrue(declined.exits().isEmpty(), "declined 'quit anyway'");
 
         Calls accepted = new Calls();
-        Edt.run(() -> session(new Engine(WorldGenerator.generate(1L)),
+        Edt.run(() -> session(new Engine(Worlds.established(1L)),
             new SaveSlots(blocker.resolve("saves")), accepted, true, true).quit());
         assertEquals(List.of(0), accepted.exits());
     }
@@ -114,7 +114,7 @@ class GameSessionTest {
     void tutorial_quitsWithoutAutosave(@TempDir Path dir) throws Exception {
         Calls c = new Calls();
         Edt.run(() -> {
-            GameSession s = session(new Engine(WorldGenerator.generate(1L)), new SaveSlots(dir), c, true, true);
+            GameSession s = session(new Engine(Worlds.established(1L)), new SaveSlots(dir), c, true, true);
             assertEquals(GameSession.Mode.NORMAL, s.mode());
             s.setMode(GameSession.Mode.TUTORIAL);
             s.quit();
@@ -127,7 +127,7 @@ class GameSessionTest {
     void leave_autosaves_thenGoesToMenu_notExit(@TempDir Path dir) throws Exception {
         Calls c = new Calls();
         Edt.run(() -> {
-            GameSession s = withMenu(new Engine(WorldGenerator.generate(1L)), new SaveSlots(dir), c, true, null);
+            GameSession s = withMenu(new Engine(Worlds.established(1L)), new SaveSlots(dir), c, true, null);
             assertTrue(s.canLeaveToMenu());
             s.leave();
         });
@@ -140,7 +140,7 @@ class GameSessionTest {
     @Test
     void confirmOff_skipsTheQuestion_butStillAutosaves(@TempDir Path dir) throws Exception {
         Calls c = new Calls();
-        Edt.run(() -> withMenu(new Engine(WorldGenerator.generate(1L)), new SaveSlots(dir), c, false, null).quit());
+        Edt.run(() -> withMenu(new Engine(Worlds.established(1L)), new SaveSlots(dir), c, false, null).quit());
         assertTrue(c.confirms().isEmpty());
         assertTrue(Files.exists(dir.resolve("_autosave.json")));
         assertEquals(List.of(0), c.exits());
@@ -150,7 +150,7 @@ class GameSessionTest {
     void noMainMenu_leaveDoesNothing(@TempDir Path dir) throws Exception {
         Calls c = new Calls();
         Edt.run(() -> {
-            GameSession s = session(new Engine(WorldGenerator.generate(1L)), new SaveSlots(dir), c, true, true);
+            GameSession s = session(new Engine(Worlds.established(1L)), new SaveSlots(dir), c, true, true);
             assertFalse(s.canLeaveToMenu());
             s.leave();
         });
@@ -165,7 +165,7 @@ class GameSessionTest {
         GameSession[] s = new GameSession[1];
         Engine[] engine = new Engine[1];
         Edt.run(() -> {
-            engine[0] = new Engine(WorldGenerator.generate(1L));
+            engine[0] = new Engine(Worlds.established(1L));
             s[0] = withMenu(engine[0], new SaveSlots(dir), c, true, toasted);
             s[0].autosaveInBackground();          // tick unchanged since start: skipped
             engine[0].tick();

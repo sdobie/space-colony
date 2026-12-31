@@ -82,7 +82,7 @@ class SiteEconomyTest {
         DayReport poor = TestWorlds.at1Au(Map.of(Resource.ORE, 0.2)).with(POWER_PLANT, MINE).runOnCopy();
         assertEquals(Limit.LOW_YIELD, poor.outcome(1).limit());
         assertEquals(1.0, poor.outcome(1).efficiency(), EPS);
-        assertEquals(0.4, poor.net(Resource.ORE), 1e-9);
+        assertEquals(0.6, poor.net(Resource.ORE), 1e-9);
     }
 
     @Test
@@ -90,7 +90,7 @@ class SiteEconomyTest {
         DayReport d = new TestWorlds(1.0, BodyType.ICE_BODY, Map.of(Resource.ICE, 0.7, Resource.ORE, 0.1))
             .with(POWER_PLANT, MINE).runOnCopy();
         assertEquals(1.4, d.net(Resource.ICE), 1e-9);
-        assertEquals(0.2, d.net(Resource.ORE), 1e-9);
+        assertEquals(0.3, d.net(Resource.ORE), 1e-9);
         assertNull(d.outcome(1).limit(), "judged by its ice, not its poor ore");
     }
 
@@ -171,9 +171,25 @@ class SiteEconomyTest {
     }
 
     @Test
+    void factoryLeavesMetalForRepairs() {
+        DayReport d = TestWorlds.at1Au(Map.of()).with(POWER_PLANT, FACTORY)
+            .stock(Resource.METAL, spacecolony.sim.BuildingCatalog.FACTORY_LEAVES_METAL).stock(Resource.SILICATE, 10).runOnCopy();
+        assertEquals(0.0, d.net(Resource.COMPONENTS), EPS);
+        assertEquals(Limit.RESERVED, d.outcome(1).limit());
+    }
+
+    @Test
+    void refineriesTakeTheirOreBeforeFurnaces() {
+        DayReport d = TestWorlds.at1Au(Map.of()).with(POWER_PLANT, FURNACE, REFINERY)
+            .stock(Resource.ORE, 1).stock(Resource.ICE, 100).runOnCopy();
+        assertEquals(0.0, d.outcome(1).efficiency(), EPS, "the furnace, though it was built first");
+        assertTrue(d.outcome(2).efficiency() > 0);
+    }
+
+    @Test
     void factoryMakesComponents() {
         DayReport d = TestWorlds.at1Au(Map.of()).with(POWER_PLANT, FACTORY)
-            .stock(Resource.METAL, 10).stock(Resource.SILICATE, 10).runOnCopy();
+            .stock(Resource.METAL, 20).stock(Resource.SILICATE, 10).runOnCopy();
         assertEquals(0.5, d.net(Resource.COMPONENTS), EPS);
         assertEquals(-0.5, d.net(Resource.METAL), EPS);
         assertEquals(-0.5, d.net(Resource.SILICATE), EPS);
@@ -183,7 +199,7 @@ class SiteEconomyTest {
     @Test
     void factoryIsHeldToItsScarcerInput() {
         DayReport d = TestWorlds.at1Au(Map.of()).with(POWER_PLANT, FACTORY)
-            .stock(Resource.METAL, 10).stock(Resource.SILICATE, 0.25).runOnCopy();
+            .stock(Resource.METAL, 20).stock(Resource.SILICATE, 0.25).runOnCopy();
         assertEquals(0.25, d.net(Resource.COMPONENTS), EPS);
         assertEquals(-0.25, d.net(Resource.METAL), EPS);
         assertEquals(Limit.SHORT_INPUT, d.outcome(1).limit());
@@ -199,7 +215,7 @@ class SiteEconomyTest {
     void factoryBrownoutCutsOutputOnce() {
         // 10 made at 1 AU; the factory and nine habitats draw 20: half power.
         TestWorlds t = TestWorlds.at1Au(Map.of()).with(POWER_PLANT, FACTORY)
-            .stock(Resource.METAL, 10).stock(Resource.SILICATE, 10);
+            .stock(Resource.METAL, 20).stock(Resource.SILICATE, 10);
         for (int i = 0; i < 9; i++) t.with(HABITAT);
         DayReport d = t.runOnCopy();
         assertEquals(0.5, d.powerFactor, 1e-9);

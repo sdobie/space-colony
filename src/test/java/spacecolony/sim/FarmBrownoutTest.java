@@ -6,14 +6,14 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import spacecolony.sim.economy.DayReport;
 import spacecolony.sim.economy.SiteEconomy;
-import spacecolony.world.WorldGenerator;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Plan 12 §3.3: a brownout cuts a farm's FOOD once, not twice. */
 class FarmBrownoutTest {
     private static double foodMade(int powerLevel, int farmLevel, double biomass) {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Site s = new Site("site-x", "X", "mars", 0, 0, 100);
+        s.population = 100;
         if (powerLevel > 0) s.addBuilding(new Building(BuildingType.POWER_PLANT, powerLevel));
         s.addBuilding(new Building(BuildingType.FARM, farmLevel));
         s.stockpile.put(Resource.BIOMASS, biomass);
@@ -22,7 +22,7 @@ class FarmBrownoutTest {
         Map<Resource, Double> stock = new EnumMap<>(s.stockpile);
         DayReport d = SiteEconomy.run(w, w.findBody("mars"), s, s.buildings, stock);
         lastPowerFactor = d.powerFactor;
-        return stock.getOrDefault(Resource.FOOD, 0.0);
+        return d.productionNet(Resource.FOOD);
     }
 
     private static double lastPowerFactor;

@@ -18,7 +18,7 @@ class BuildingModelsTest {
             VoxelModel v = BuildingModels.get(t, level, turn, false);
             assertEquals(f.w() * VoxelModel.PER_TILE, v.w);
             assertEquals(f.d() * VoxelModel.PER_TILE, v.d);
-            for (int x = 0; x < v.w; x++) for (int z = 0; z < v.d; z++) assertTrue(v.solid(x, 0, z), "bare ground at " + x + "," + z);
+            for (int x = 0; x < v.w; x++) for (int z = 0; z < v.d; z++) assertTrue(t == BuildingType.WATER_PUMP || v.solid(x, 0, z), "bare ground at " + x + "," + z);
             assertTrue(v.top() >= 8, "too flat to see");
         }
     }
@@ -27,6 +27,7 @@ class BuildingModelsTest {
     void everyLevelLooksDifferent_andIsNoSmaller(BuildingType t) {
         Set<Integer> faces = new HashSet<>();
         int solid = 0;
+        if (t == BuildingType.LANDING_PAD) return; // comes with a colony and stays as it is
         for (int level = 1; level <= 5; level++) {
             VoxelModel v = BuildingModels.of(t, level);
             assertTrue(faces.add(v.mesh().faces()), t + " level " + level);

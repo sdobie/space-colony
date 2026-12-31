@@ -12,7 +12,7 @@ import spacecolony.engine.Engine;
 import spacecolony.engine.Speed;
 import spacecolony.sim.EventKind;
 import spacecolony.testutil.Edt;
-import spacecolony.world.WorldGenerator;
+import spacecolony.sim.Worlds;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
@@ -24,7 +24,7 @@ class DebugDialogsTest {
 
     @Test void inspector_editsWhilePaused_refreshesAndClosesOnReplace() throws Exception {
         Edt.run(() -> {
-            Engine e = new Engine(WorldGenerator.generate(1L));
+            Engine e = new Engine(Worlds.established(1L));
             var site = e.world().findSite("site-earth-hub");
             ObjectInspectorDialog d = new ObjectInspectorDialog(null, e, site, "Site site-earth-hub");
             paint((JComponent) d.getContentPane(), 520, 640);
@@ -40,14 +40,14 @@ class DebugDialogsTest {
             e.setSpeed(Speed.PAUSED);
 
             assertTrue(d.isDisplayable());
-            e.reset(WorldGenerator.generate(2L));
+            e.reset(Worlds.established(2L));
             assertFalse(d.isDisplayable(), "inspector closes when the world is replaced");
         });
     }
 
     @Test void inspector_keepsExpandedRowsAcrossRefresh() throws Exception {
         Edt.run(() -> {
-            Engine e = new Engine(WorldGenerator.generate(1L));
+            Engine e = new Engine(Worlds.established(1L));
             ObjectInspectorDialog d = new ObjectInspectorDialog(null, e, e.world(), "World");
             ObjectTreeModel m = d.model();
             ObjectTreeModel.Node bodies = m.child(m.root(), "bodies");
@@ -61,7 +61,7 @@ class DebugDialogsTest {
 
     @Test void logViewer_filtersAndShowsStack() throws Exception {
         Edt.run(() -> {
-            Engine e = new Engine(WorldGenerator.generate(1L));
+            Engine e = new Engine(Worlds.established(1L));
             RingBufferHandler ring = new RingBufferHandler(50);
             ring.publish(rec(Level.FINE, "spacecolony.engine", "fine engine", null));
             ring.publish(rec(Level.INFO, "spacecolony.sim.events", "info event", null));
@@ -85,7 +85,7 @@ class DebugDialogsTest {
 
     @Test void logViewer_eventsTabFiltersByKind() throws Exception {
         Edt.run(() -> {
-            Engine e = new Engine(WorldGenerator.generate(1L));
+            Engine e = new Engine(Worlds.established(1L));
             TriggerEventDialog.trigger(e, "earth", EventKind.SOLAR_FLARE);
             TriggerEventDialog.trigger(e, "mars", EventKind.METEOR_STRIKE);
             LogViewerDialog d = new LogViewerDialog(null, e, new RingBufferHandler(5), Level.ALL);
@@ -103,7 +103,7 @@ class DebugDialogsTest {
 
     @Test void triggerDialog_listsColonies() throws Exception {
         Edt.run(() -> {
-            Engine e = new Engine(WorldGenerator.generate(1L));
+            Engine e = new Engine(Worlds.established(1L));
             var choices = TriggerEventDialog.siteChoices(e);
             assertEquals(1, choices.size());
             assertEquals("Earth Hub (Earth)", choices.get(0).toString());
@@ -112,7 +112,7 @@ class DebugDialogsTest {
 
     @Test void triggerAt_forcesAMeteorOfTheChosenSize() throws Exception {
         Edt.run(() -> {
-            Engine e = new Engine(WorldGenerator.generate(1L));
+            Engine e = new Engine(Worlds.established(1L));
             String hub = e.world().findBody("earth").sites.get(0).id;
             TriggerEventDialog.triggerAt(e, hub, EventKind.METEOR_STRIKE, spacecolony.sim.MeteorSize.CATASTROPHIC);
             var ev = e.world().recentEvents.peekLast();

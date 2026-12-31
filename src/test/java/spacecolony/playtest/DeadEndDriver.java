@@ -14,7 +14,7 @@ import spacecolony.sim.Resource;
 import spacecolony.sim.Site;
 import spacecolony.ui.BuildingMenu;
 import spacecolony.ui.SpaceColonyFrame;
-import spacecolony.world.WorldGenerator;
+import spacecolony.sim.Worlds;
 
 /**
  * Plan 14 screenshots: Earth Hub stuck with aid coming, a stuck outpost, and the warning before
@@ -29,7 +29,7 @@ public class DeadEndDriver {
         SpaceColonyFrame[] frame = new SpaceColonyFrame[1];
         Engine[] eng = new Engine[1];
         SwingUtilities.invokeAndWait(() -> {
-            Engine engine = new Engine(WorldGenerator.generate(42L));
+            Engine engine = new Engine(Worlds.established(42L));
             eng[0] = engine;
             var w = engine.world();
             w.randomEventsEnabled = false;

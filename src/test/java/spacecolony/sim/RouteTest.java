@@ -9,12 +9,11 @@ import spacecolony.sim.commands.SetRouteCommand;
 import spacecolony.sim.commands.StopRouteCommand;
 import spacecolony.sim.phases.CommandPhase;
 import spacecolony.sim.phases.TransitPhase;
-import spacecolony.world.WorldGenerator;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Plan 12 §5: haulers and tankers run standing supply routes. */
 class RouteTest {
-    private final World w = WorldGenerator.generate(1L);
+    private final World w = Worlds.established(1L);
     private final Site hub = w.findSite("site-earth-hub");
     private final Site mars = new Site("site-mars-test", "Mars Test", "mars", 0, 0, 100);
     private final Ship h = new Ship("h", "Mule", ShipClass.HAULER, hub.id);

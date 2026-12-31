@@ -12,7 +12,7 @@ import spacecolony.engine.Selection;
 import spacecolony.save.SaveFile;
 import spacecolony.sim.World;
 import spacecolony.ui.SpaceColonyFrame;
-import spacecolony.world.WorldGenerator;
+import spacecolony.sim.Worlds;
 
 /**
  * Focused check on the WorldReplaced flat-map cache invalidation. Requires a desktop
@@ -34,10 +34,10 @@ public class CacheDriver {
 
         // A save from a different seed => different surfaceSeed under the same body ids.
         Path other = out.resolve("seed999.json");
-        SaveFile.save(WorldGenerator.generate(999L), other);
+        SaveFile.save(Worlds.established(999L), other);
 
         SwingUtilities.invokeAndWait(() -> {
-            engine = new Engine(WorldGenerator.generate(1L));
+            engine = new Engine(Worlds.established(1L));
             frame = new SpaceColonyFrame(engine);
             frame.setVisible(true);
         });

@@ -1,13 +1,12 @@
 package spacecolony.sim;
 
 import org.junit.jupiter.api.Test;
-import spacecolony.world.WorldGenerator;
 import static org.junit.jupiter.api.Assertions.*;
 
 class GoalsTest {
     @Test
     void firstMarsColonyGoal_firesWhenSitePlacedOnMars() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Body mars = w.findBody("mars");
         Site newSite = new Site("site-mars-1", "Mars Alpha", "mars", 0.0, 0.0, 50);
         mars.sites.add(newSite);
@@ -19,7 +18,7 @@ class GoalsTest {
 
     @Test
     void goalsDoNotEndGame_simStillRuns() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Body mars = w.findBody("mars");
         mars.sites.add(new Site("site-mars-1", "Mars", "mars", 0, 0, 50));
         Simulator sim = new Simulator();
@@ -33,7 +32,7 @@ class GoalsTest {
     void researchReward_survivesQueueResearch() {
         // belt-presence awards 200 research points. Those points should not
         // be wiped out by a subsequent QueueResearchCommand.
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         // Plant a site on an asteroid to trigger belt-presence (reward: 200 research).
         w.findBody("belt-a").sites.add(new Site("site-belt-1", "Belt", "belt-a", 0, 0, 50));
         Simulator sim = new Simulator();

@@ -4,14 +4,13 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import spacecolony.sim.commands.DispatchShipCommand;
 import spacecolony.sim.phases.TransitPhase;
-import spacecolony.world.WorldGenerator;
 import static org.junit.jupiter.api.Assertions.*;
 
 class TransitFuelCostTest {
 
     /** Fuel actually deducted at departure for a small METAL run Earth → Mars. */
     private static double[] dispatchAndMeasure(boolean ionDrives) {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         if (ionDrives) w.tech.researched.add("ion-drives");
         Ship s = new Ship("ship-h1", "H1", ShipClass.HAULER, "site-earth-hub");
         s.setTank(Resource.HYDROGEN, 100.0);

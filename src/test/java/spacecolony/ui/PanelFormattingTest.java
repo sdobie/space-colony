@@ -1,5 +1,6 @@
 package spacecolony.ui;
 
+import spacecolony.sim.Worlds;
 import org.junit.jupiter.api.Test;
 import spacecolony.sim.Event;
 import spacecolony.sim.EventKind;
@@ -66,7 +67,7 @@ class PanelFormattingTest {
         t.researched.add("hydroponics");
         assertEquals("  ore ×1.10", DetailPanel.techNote(BuildingType.MINE, t));
         assertEquals("  food ×1.30 · water ×0.70", DetailPanel.techNote(BuildingType.FARM, t));
-        assertEquals("", DetailPanel.techNote(BuildingType.SHIPYARD, t));
+        assertEquals("", DetailPanel.techNote(BuildingType.SPACEPORT, t));
     }
 
     @Test void techRateAndEta() {
@@ -77,7 +78,7 @@ class PanelFormattingTest {
     }
 
     @Test void goalProgressText() {
-        spacecolony.sim.World w = spacecolony.world.WorldGenerator.generate(1L);
+        spacecolony.sim.World w = Worlds.established(1L);
         assertEquals("100 / 1,000", GoalsModal.progressText(GoalCatalog.get("pop-1000"), w));
         assertEquals("1 / 5 bodies", GoalsModal.progressText(GoalCatalog.get("five-bodies"), w));
         assertEquals("0 / 10 ships", GoalsModal.progressText(GoalCatalog.get("fleet-10"), w));

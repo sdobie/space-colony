@@ -12,12 +12,12 @@ import spacecolony.sim.commands.DispatchShipCommand;
 import spacecolony.sim.commands.SetRouteCommand;
 import spacecolony.sim.commands.StopRouteCommand;
 import spacecolony.testutil.Edt;
-import spacecolony.world.WorldGenerator;
+import spacecolony.sim.Worlds;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Plan 12 §5.5: the dispatch form's "Repeat as a supply route". */
 class DispatchRouteFormTest {
-    private final World w = WorldGenerator.generate(1L);
+    private final World w = Worlds.established(1L);
     private final Ship h = new Ship("h", "Mule", ShipClass.HAULER, "site-earth-hub");
 
     DispatchRouteFormTest() {

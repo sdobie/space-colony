@@ -11,7 +11,7 @@ import spacecolony.sim.World;
 import spacecolony.sim.economy.BuildForecast;
 import spacecolony.sim.economy.Outlook;
 import spacecolony.testutil.Edt;
-import spacecolony.world.WorldGenerator;
+import spacecolony.sim.Worlds;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ResourceLedgerPanelTest {
@@ -25,7 +25,7 @@ class ResourceLedgerPanelTest {
     @Test
     void rowsForStockOrFlow_andFoodExpandsToItsSources() throws Exception {
         Edt.run(() -> {
-            World w = WorldGenerator.generate(42L);
+            World w = Worlds.established(42L);
             // The hub's mine digs ICE; without it ICE has neither stock nor flow.
             w.findSite("site-earth-hub").buildings.removeIf(b -> b.type == spacecolony.sim.BuildingType.MINE);
             w = tick(w, 1);
@@ -56,7 +56,7 @@ class ResourceLedgerPanelTest {
     @Test
     void brownoutShowsOnThePowerRow() throws Exception {
         Edt.run(() -> {
-            World w = WorldGenerator.generate(42L);
+            World w = Worlds.established(42L);
             Site hub = w.findSite("site-earth-hub");
             hub.buildings.add(new Building(BuildingType.RESEARCH_LAB, 1));
             hub.buildings.add(new Building(BuildingType.RESEARCH_LAB, 1));
@@ -72,7 +72,7 @@ class ResourceLedgerPanelTest {
 
     @Test
     void lineAndOutlookText() {
-        World w = WorldGenerator.generate(42L);
+        World w = Worlds.established(42L);
         Site hub = w.findSite("site-earth-hub");
         hub.stockpile.put(Resource.BIOMASS, 0.0);
         var d = BuildForecast.estimate(w, hub);

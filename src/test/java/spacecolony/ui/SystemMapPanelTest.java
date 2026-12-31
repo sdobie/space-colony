@@ -18,7 +18,7 @@ import spacecolony.sim.ShipState;
 import spacecolony.sim.Transit;
 import spacecolony.sim.World;
 import spacecolony.testutil.Edt;
-import spacecolony.world.WorldGenerator;
+import spacecolony.sim.Worlds;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SystemMapPanelTest {
@@ -26,7 +26,7 @@ class SystemMapPanelTest {
     @Test
     void jovianMoons_drawClearOfTheirParentAndEachOther() throws Exception {
         Edt.run(() -> {
-            Engine engine = new Engine(WorldGenerator.generate(1L));
+            Engine engine = new Engine(Worlds.established(1L));
             SystemMapPanel p = new SystemMapPanel(engine);
             for (long tick = 0; tick < 40; tick++) {
                 int[] jovian = p.screenPoint("jovian", tick, 400, 300);
@@ -53,7 +53,7 @@ class SystemMapPanelTest {
     @Test
     void flyingShip_sitsOnItsRouteWithItsNoseTowardTheDestination() throws Exception {
         Edt.run(() -> {
-            World w = WorldGenerator.generate(1L);
+            World w = Worlds.established(1L);
             w.tick = 50;
             Ship s = new Ship("x1", "Scout-1", ShipClass.EXPLORER, "site-earth-hub");
             s.state = ShipState.IN_TRANSIT;
@@ -74,7 +74,7 @@ class SystemMapPanelTest {
     @Test
     void shipsDockedTogether_drawSideBySideAndClickToSelect() throws Exception {
         Edt.run(() -> {
-            World w = WorldGenerator.generate(1L);
+            World w = Worlds.established(1L);
             w.ships.add(new Ship("h1", "Mule-1", ShipClass.HAULER, "site-earth-hub"));
             w.ships.add(new Ship("t1", "Gulp-1", ShipClass.TANKER, "site-earth-hub"));
             Engine engine = new Engine(w);

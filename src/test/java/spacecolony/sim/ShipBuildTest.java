@@ -6,7 +6,6 @@ import spacecolony.sim.commands.BuildShipCommand;
 import spacecolony.sim.commands.DemolishBuildingCommand;
 import spacecolony.sim.commands.DispatchShipCommand;
 import spacecolony.sim.commands.RetireShipCommand;
-import spacecolony.world.WorldGenerator;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Plan 10 §3: ships cost METAL and COMPONENTS and take days at a shipyard. */
@@ -17,7 +16,7 @@ class ShipBuildTest {
     private final Simulator sim = new Simulator();
 
     private World world() {
-        w = WorldGenerator.generate(1L);
+        w = Worlds.established(1L);
         return w;
     }
 
@@ -29,7 +28,7 @@ class ShipBuildTest {
     private Site hub() { return w.findSite(HUB); }
 
     private Building yard() {
-        return hub().buildings.stream().filter(b -> b.type == BuildingType.SHIPYARD).findFirst().orElseThrow();
+        return hub().buildings.stream().filter(b -> b.type == BuildingType.SPACEPORT).findFirst().orElseThrow();
     }
 
     private boolean rejected(String text) {
@@ -45,8 +44,8 @@ class ShipBuildTest {
         assertEquals(BuildCost.of(30, 10, 20), ShipClass.HAULER.cost());
         assertEquals(BuildCost.of(35, 10, 25), ShipClass.TANKER.cost());
         assertEquals(BuildCost.of(60, 20, 40), ShipClass.COLONIZER.cost());
-        assertEquals(13, ShipYards.days(ShipClass.TANKER, 2));
-        assertEquals(10, ShipYards.days(ShipClass.COLONIZER, 4));
+        assertEquals(9, ShipYards.days(ShipClass.TANKER, 4));
+        assertEquals(8, ShipYards.days(ShipClass.COLONIZER, 5));
     }
 
     @Test void order_paysAndStartsABuild_thatFinishesOnDayTwenty() {
@@ -70,15 +69,15 @@ class ShipBuildTest {
         assertTrue(w.recentEvents.stream().anyMatch(e -> e.message().equals("Mule is ready at Earth Hub")));
     }
 
-    @Test void levelTwoShipyard_finishesATankerInThirteenDays() {
+    @Test void levelFourSpaceport_finishesATankerInNineDays() {
         world();
-        yard().level = 2;
+        yard().level = 4;
         tick(new BuildShipCommand("t1", "Tank", ShipClass.TANKER, HUB));
-        for (int i = 1; i < 13; i++) tick();
+        for (int i = 1; i < 9; i++) tick();
         assertEquals(ShipState.IDLE, w.findShip("t1").state);
     }
 
-    @Test void damagedShipyard_pausesTheBuild() {
+    @Test void damagedSpaceport_pausesTheBuild() {
         world();
         tick(new BuildShipCommand("x1", "Scout", ShipClass.EXPLORER, HUB));
         int left = w.findShip("x1").buildDaysLeft;
@@ -88,17 +87,17 @@ class ShipBuildTest {
         assertEquals(ShipState.BUILDING, w.findShip("x1").state);
     }
 
-    @Test void busyShipyard_rejectsASecondOrder() {
+    @Test void busySpaceport_rejectsASecondOrder() {
         world();
         tick(new BuildShipCommand("x1", "Scout", ShipClass.EXPLORER, HUB));
         tick(new BuildShipCommand("x2", "Scout 2", ShipClass.EXPLORER, HUB));
         assertNull(w.findShip("x2"));
-        assertTrue(rejected("Every shipyard at Earth Hub is busy (Scout, "), w.recentEvents.toString());
+        assertTrue(rejected("Every spaceport at Earth Hub is busy (Scout, "), w.recentEvents.toString());
     }
 
-    @Test void twoShipyards_buildTwoShipsAtOnce() {
+    @Test void twoSpaceports_buildTwoShipsAtOnce() {
         world();
-        hub().addBuilding(new Building(BuildingType.SHIPYARD, 1));
+        hub().addBuilding(new Building(BuildingType.SPACEPORT, 3));
         tick(new BuildShipCommand("x1", "Scout", ShipClass.EXPLORER, HUB),
              new BuildShipCommand("x2", "Scout 2", ShipClass.EXPLORER, HUB));
         assertNotEquals(w.findShip("x1").yardBuildingId, w.findShip("x2").yardBuildingId);
@@ -133,11 +132,11 @@ class ShipBuildTest {
         assertEquals(ShipState.BUILDING, w.findShip("h1").state);
     }
 
-    @Test void shipyardWithAShipOnIt_cantBeDemolished() {
+    @Test void spaceportWithAShipOnIt_cantBeDemolished() {
         world();
         tick(new BuildShipCommand("h1", "Mule", ShipClass.HAULER, HUB));
         tick(new DemolishBuildingCommand(HUB, yard().id));
-        assertTrue(rejected("Shipyard is building Mule: finish or cancel it first"));
+        assertTrue(rejected("The spaceport is building Mule: finish or cancel it first"));
         assertNotNull(yard());
     }
 

@@ -2,12 +2,11 @@ package spacecolony.sim;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import spacecolony.world.WorldGenerator;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Plan 12 §4.2: a colony about to run short of FOOD or WATER warns once. */
 class SupplyWarningTest {
-    private final World w = WorldGenerator.generate(1L);
+    private final World w = Worlds.established(1L);
     private final Site s = new Site("site-x", "Outpost", "mars", 0, 0, 100);
     private final Simulator sim = new Simulator();
 

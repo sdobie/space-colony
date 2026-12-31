@@ -1,14 +1,13 @@
 package spacecolony.sim;
 
 import org.junit.jupiter.api.Test;
-import spacecolony.world.WorldGenerator;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProductionTest {
 
     @Test
     void mineProducesOreEachTick() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Site s = w.findSite("site-earth-hub");
         // Earth Hub has 1 MINE per WorldGenerator init.
         double before = s.stockpile.get(Resource.ORE);
@@ -18,7 +17,7 @@ class ProductionTest {
 
     @Test
     void farmConsumesWaterAndProducesFood() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Site s = w.findSite("site-earth-hub");
         double waterBefore = s.stockpile.get(Resource.WATER);
         double foodBefore = s.stockpile.get(Resource.FOOD);
@@ -29,7 +28,7 @@ class ProductionTest {
 
     @Test
     void noPower_throttlesProduction() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Site s = w.findSite("site-earth-hub");
         // Disable the power plant; powerFactor=0, ORE production should be exactly 0.
         for (Building b : s.buildings) if (b.type == BuildingType.POWER_PLANT) b.enabled = false;
@@ -38,7 +37,7 @@ class ProductionTest {
         double delta = s.stockpile.get(Resource.ORE) - oreBefore;
         assertEquals(0.0, delta, 1e-9, "No power should produce no ore");
         // Regression guard: the same world WITH power produces some ore.
-        World baseline = WorldGenerator.generate(1L);
+        World baseline = Worlds.established(1L);
         double baseBefore = baseline.findSite("site-earth-hub").stockpile.get(Resource.ORE);
         new Simulator().advance(baseline);
         double baseDelta = baseline.findSite("site-earth-hub").stockpile.get(Resource.ORE) - baseBefore;
@@ -47,7 +46,7 @@ class ProductionTest {
 
     @Test
     void productionCacheReflectsLastTickRate() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Site s = w.findSite("site-earth-hub");
         new Simulator().advance(w);
         // FOOD net rate should be > 0 with farm operating.

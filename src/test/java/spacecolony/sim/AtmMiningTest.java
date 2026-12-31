@@ -1,14 +1,13 @@
 package spacecolony.sim;
 
 import org.junit.jupiter.api.Test;
-import spacecolony.world.WorldGenerator;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AtmMiningTest {
 
     @Test
     void withoutAtmMining_gasGiantMine_producesNoFuel() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Site jovianMine = plantGasGiantMine(w);
         double fuelBefore = jovianMine.stockpile.get(Resource.HYDROGEN);
         new Simulator().advance(w);
@@ -18,7 +17,7 @@ class AtmMiningTest {
 
     @Test
     void withAtmMining_gasGiantMine_producesFuel() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         w.tech.researched.add("atm-mining");
         Site jovianMine = plantGasGiantMine(w);
         double fuelBefore = jovianMine.stockpile.get(Resource.HYDROGEN);
@@ -30,7 +29,7 @@ class AtmMiningTest {
     @Test
     void withAtmMining_rockyBodyMine_doesNotChangeFuelBehavior() {
         // Rocky-body MINE should never produce FUEL regardless of tech (sampler returns 0).
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         w.tech.researched.add("atm-mining");
         Site earthHub = w.findSite("site-earth-hub");
         double fuelBefore = earthHub.stockpile.get(Resource.HYDROGEN);
@@ -40,6 +39,7 @@ class AtmMiningTest {
 
     private static Site plantGasGiantMine(World w) {
         Site jovianSite = new Site("site-jovian-1", "Jovian Cloud", "jovian", 0.0, 0.0, 100);
+        jovianSite.population = 40;
         jovianSite.buildings.add(new Building(BuildingType.MINE, 1));
         // Power plant so the mine isn't fully throttled.
         jovianSite.buildings.add(new Building(BuildingType.POWER_PLANT, 1));

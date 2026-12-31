@@ -18,7 +18,7 @@ import spacecolony.sim.Ship;
 import spacecolony.sim.ShipClass;
 import spacecolony.sim.Simulator;
 import spacecolony.ui.SpaceColonyFrame;
-import spacecolony.world.WorldGenerator;
+import spacecolony.sim.Worlds;
 
 /**
  * Screenshots of the resource and building icons: the full set, Earth Hub's detail panel and
@@ -34,7 +34,7 @@ public class IconsDriver {
         SpaceColonyFrame[] frame = new SpaceColonyFrame[1];
         Engine[] engine = new Engine[1];
         SwingUtilities.invokeAndWait(() -> {
-            var w = WorldGenerator.generate(42L);
+            var w = Worlds.established(42L);
             w.randomEventsEnabled = false;
             Simulator sim = new Simulator();
             for (int i = 0; i < 3; i++) sim.advance(w);

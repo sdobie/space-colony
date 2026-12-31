@@ -40,11 +40,14 @@ class WorldGeneratorTest {
     }
 
     @Test
-    void startingSiteHasInitialBuildingsAndStockpile() {
+    void startingSiteIsADepotWithPeopleAndSupplies() {
         World w = WorldGenerator.generate(7L);
         Site s = w.findBody("earth").sites.get(0);
         assertTrue(s.population > 0);
-        assertTrue(s.buildings.size() >= 3, "starting site should have a few buildings");
+        assertTrue(s.buildings.isEmpty(), "the player places every building");
+        assertEquals(spacecolony.sim.Road.Chapter.FOOTHOLD, w.chapter);
+        assertTrue(s.population <= s.populationCap);
+        assertTrue(s.stockpile.get(Resource.METAL) > 0);
         assertTrue(s.stockpile.get(Resource.FOOD) > 0);
     }
 

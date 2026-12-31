@@ -12,7 +12,7 @@ import spacecolony.sim.ShipClass;
 import spacecolony.sim.ShipState;
 import spacecolony.sim.Transit;
 import spacecolony.ui.SpaceColonyFrame;
-import spacecolony.world.WorldGenerator;
+import spacecolony.sim.Worlds;
 
 /**
  * Screenshots of every ship class on the system map and in the left column: two docked at
@@ -26,7 +26,7 @@ public class ShipGraphicsDriver {
         Files.createDirectories(PlayTestDriver.out);
         SpaceColonyFrame[] frame = new SpaceColonyFrame[1];
         SwingUtilities.invokeAndWait(() -> {
-            Engine engine = new Engine(WorldGenerator.generate(42L));
+            Engine engine = new Engine(Worlds.established(42L));
             var w = engine.world();
             w.tick = 40;
             String hub = "site-earth-hub";

@@ -22,7 +22,7 @@ import spacecolony.sim.Site;
 import spacecolony.sim.commands.SetRouteCommand;
 import spacecolony.ui.SpaceColonyFrame;
 import spacecolony.ui.dialogs.DispatchShipDialog;
-import spacecolony.world.WorldGenerator;
+import spacecolony.sim.Worlds;
 
 /**
  * Plan 13 screenshots: a route ship waiting for fuel, and the route form's fuel line when the
@@ -36,7 +36,7 @@ public class RouteFuelDriver {
         SpaceColonyFrame[] frame = new SpaceColonyFrame[1];
         Engine[] eng = new Engine[1];
         SwingUtilities.invokeAndWait(() -> {
-            Engine engine = new Engine(WorldGenerator.generate(42L));
+            Engine engine = new Engine(Worlds.established(42L));
             eng[0] = engine;
             var w = engine.world();
             w.randomEventsEnabled = false;

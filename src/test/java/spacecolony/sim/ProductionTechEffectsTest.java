@@ -1,7 +1,6 @@
 package spacecolony.sim;
 
 import org.junit.jupiter.api.Test;
-import spacecolony.world.WorldGenerator;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProductionTechEffectsTest {
@@ -22,8 +21,8 @@ class ProductionTechEffectsTest {
 
     @Test
     void hydroponics_increasesFoodAndDecreasesWaterDemand() {
-        World wBase = WorldGenerator.generate(1L);
-        World wTech = WorldGenerator.generate(1L);
+        World wBase = Worlds.established(1L);
+        World wTech = Worlds.established(1L);
         wTech.tech.researched.add("hydroponics");
         Simulator simBase = new Simulator(), simTech = new Simulator();
 
@@ -51,8 +50,8 @@ class ProductionTechEffectsTest {
     @Test
     void solarPanels_increasesPowerOutput() {
         // Make the site power-limited so multipliers are observable through the throttle.
-        World wBase = WorldGenerator.generate(1L);
-        World wTech = WorldGenerator.generate(1L);
+        World wBase = Worlds.established(1L);
+        World wTech = Worlds.established(1L);
         wTech.tech.researched.add("solar-panels");
 
         // Add lots of buildings so power demand exceeds supply at L1 plant.
@@ -87,7 +86,7 @@ class ProductionTechEffectsTest {
 
     @Test
     void lifeSupportI_raisesMoraleCeilingTo120() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         w.tech.researched.add("life-support-i");
         Site s = w.findSite("site-earth-hub");
         s.morale = 1.0;
@@ -101,7 +100,7 @@ class ProductionTechEffectsTest {
     // --- helpers ---
 
     private static double oreDeltaOneTick(boolean basicMining, boolean autoMining) {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         if (basicMining) w.tech.researched.add("basic-mining");
         if (autoMining)  w.tech.researched.add("auto-mining");
         Site s = w.findSite("site-earth-hub");
@@ -111,7 +110,7 @@ class ProductionTechEffectsTest {
     }
 
     private static World makeWorldWithRefinery(boolean smelting) {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         if (smelting) w.tech.researched.add("smelting");
         Site s = w.findSite("site-earth-hub");
         // Seed enough ORE so refinery is input-limited the same way in both worlds.

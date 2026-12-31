@@ -24,6 +24,7 @@ final class TestWorlds {
             (r, lat, lon) -> y.getOrDefault(r, 0.0));
         world.bodies.add(body);
         site = new Site("s", "Test Site", "b", 0.0, 0.0, 100);
+        site.population = 100; // enough hands for anything a test builds; they eat first
         body.sites.add(site);
     }
 

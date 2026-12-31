@@ -13,7 +13,7 @@ import spacecolony.sim.Site;
 import spacecolony.sim.World;
 import spacecolony.sim.commands.BuildBuildingCommand;
 import spacecolony.voxel.Mesh;
-import spacecolony.world.WorldGenerator;
+import spacecolony.sim.Worlds;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ColonySceneTest {
@@ -22,7 +22,7 @@ class ColonySceneTest {
     private final ColonyScene scene = new ColonyScene();
 
     @BeforeEach void setUp() {
-        w = WorldGenerator.generate(4);
+        w = Worlds.established(4);
         w.randomEventsEnabled = false;
         hub = w.findSite("site-earth-hub");
         look();
@@ -119,7 +119,8 @@ class ColonySceneTest {
     }
 
     @Test void theSnapshotSharesNothingThatChanges() {
-        ColonySnapshot s = ColonySnapshot.of(w, hub, List.of(new BuildBuildingCommand(hub.id, BuildingType.FARM, 16, 30, 0),
+        Placement.Spot spot = Placement.bestSpot(w, hub, BuildingType.FARM);
+        ColonySnapshot s = ColonySnapshot.of(w, hub, List.of(new BuildBuildingCommand(hub.id, BuildingType.FARM, spot.x(), spot.z(), spot.turn()),
             new BuildBuildingCommand("elsewhere", BuildingType.FARM, 16, 30, 0)));
         Building farm = hub.buildings.get(1);
         int x = farm.x;
@@ -134,11 +135,32 @@ class ColonySceneTest {
         assertEquals(100, s.population());
         assertEquals(1, s.planned().size());
         assertThrows(UnsupportedOperationException.class, () -> s.buildings().clear());
-        assertEquals("A farm is in the way", s.whyNot(BuildingType.HABITAT, 17, 31, 0), "ordered buildings count as standing");
+        assertEquals("A farm is in the way", s.whyNot(BuildingType.HABITAT, spot.x(), spot.z(), 0), "ordered buildings count as standing");
     }
 
     @Test void buildingsWithNoPositionAreLeftOut() {
         hub.addBuilding(new Building(BuildingType.FARM, 1));
         assertEquals(5, ColonySnapshot.of(w, hub, List.of()).buildings().size());
+    }
+
+    @Test void theFirstRocketStandsOnThePad_andFliesOnce() {
+        Building port = hub.buildings.get(4);
+        w.chapter = spacecolony.sim.Road.Chapter.REACHING;
+        assertEquals(1.0, ColonySnapshot.of(w, hub, List.of()).find(port.id).rocket());
+        look();
+        int waiting = scene.moving(0).faces();
+        assertNull(scene.firstFlight());
+        w.chapter = spacecolony.sim.Road.Chapter.OPEN;
+        w.goals.bump(spacecolony.sim.GoalState.LAUNCHES);
+        look();
+        assertNotNull(scene.firstFlight());
+        for (int i = 0; i < 50; i++) scene.advance(.1);
+        assertTrue(scene.moving(0).faces() > waiting, "flame and smoke");
+        double high = scene.flightHeight();
+        assertTrue(high > 1);
+        for (int i = 0; i < 120; i++) scene.advance(.1);
+        assertNull(scene.firstFlight());
+        look();
+        assertNull(scene.firstFlight(), "once");
     }
 }

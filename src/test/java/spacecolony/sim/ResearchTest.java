@@ -2,13 +2,12 @@ package spacecolony.sim;
 
 import org.junit.jupiter.api.Test;
 import spacecolony.sim.commands.QueueResearchCommand;
-import spacecolony.world.WorldGenerator;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ResearchTest {
     @Test
     void researchCompletesAfterEnoughTicks() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         // Add a research lab to Earth Hub.
         Site s = w.findSite("site-earth-hub");
         s.buildings.add(new Building(BuildingType.RESEARCH_LAB, 1));
@@ -24,7 +23,7 @@ class ResearchTest {
 
     @Test
     void noLabs_noProgress() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Simulator sim = new Simulator();
         sim.enqueue(new QueueResearchCommand("basic-mining"));
         for (int i = 0; i < 100; i++) sim.advance(w);

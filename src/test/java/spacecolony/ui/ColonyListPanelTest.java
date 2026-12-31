@@ -17,7 +17,7 @@ import spacecolony.sim.Site;
 import spacecolony.sim.Transit;
 import spacecolony.sim.World;
 import spacecolony.testutil.Edt;
-import spacecolony.world.WorldGenerator;
+import spacecolony.sim.Worlds;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ColonyListPanelTest {
@@ -45,7 +45,7 @@ class ColonyListPanelTest {
     }
 
     private static World earth() {
-        World w = WorldGenerator.generate(42L);
+        World w = Worlds.established(42L);
         w.randomEventsEnabled = false;
         return w;
     }

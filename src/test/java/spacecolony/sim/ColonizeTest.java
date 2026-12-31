@@ -1,5 +1,6 @@
 package spacecolony.sim;
 
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import spacecolony.sim.commands.BuildShipCommand;
@@ -7,13 +8,12 @@ import spacecolony.sim.commands.BuildSiteCommand;
 import spacecolony.sim.commands.DispatchShipCommand;
 import spacecolony.sim.commands.RetireShipCommand;
 import spacecolony.sim.phases.TransitPhase;
-import spacecolony.world.WorldGenerator;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Plan 6 §6.2: colonizers fly to a body with no site, wait in orbit, and found a colony there. */
 class ColonizeTest {
     private static World withColonizer() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         w.findSite("site-earth-hub").stockpile.put(Resource.HYDROGEN, 1_000.0);
         Simulator sim = new Simulator();
         sim.enqueue(new BuildShipCommand("c1", "Ark", ShipClass.COLONIZER, "site-earth-hub"));
@@ -110,8 +110,7 @@ class ColonizeTest {
         Site ares = w.findSite("site-mars-a");
         assertNotNull(ares);
         assertEquals("mars", ares.bodyId);
-        assertEquals(1, ares.buildings.size());
-        assertEquals(BuildingType.HABITAT, ares.buildings.get(0).type);
+        assertEquals(List.of(BuildingType.HABITAT, BuildingType.LANDING_PAD), ares.buildings.stream().map(b -> b.type).toList());
         assertNull(w.findShip("c1"));
         // 40 FOOD arrived; population 0 eats nothing on the founding tick.
         assertEquals(40.0, ares.stockpile.getOrDefault(Resource.FOOD, 0.0), 1.0);
@@ -143,7 +142,7 @@ class ColonizeTest {
 
     /** Regression: on the standard start (no extra FUEL) a colonizer could not afford Mars. */
     @Test void standardStart_colonizerWithFullHold_departsForMars() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Simulator sim = new Simulator();
         sim.enqueue(new BuildShipCommand("c1", "Ark", ShipClass.COLONIZER, "site-earth-hub"));
         sim.advance(w);
@@ -156,7 +155,7 @@ class ColonizeTest {
 
     /** Earth Hub's starting FUEL covers an Earth→Mars colonizer run with a full hold at any alignment. */
     @Test void standardStart_fuelCoversWorstCaseMarsRun() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         double stock = w.findSite("site-earth-hub").stockpile.get(Resource.HYDROGEN);
         for (long t = 0; t < 800; t++) {
             double cost = TransitPhase.fuelCostToBody(w, ShipClass.COLONIZER, ShipClass.COLONIZER.cargoCap(),

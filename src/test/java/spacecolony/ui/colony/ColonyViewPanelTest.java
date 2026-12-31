@@ -21,7 +21,7 @@ import spacecolony.sim.commands.BuildBuildingCommand;
 import spacecolony.testutil.Edt;
 import spacecolony.ui.MainViewPanel;
 import spacecolony.voxel.Camera;
-import spacecolony.world.WorldGenerator;
+import spacecolony.sim.Worlds;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
@@ -31,7 +31,7 @@ class ColonyViewPanelTest {
     private ColonyViewPanel view;
 
     private void open() {
-        engine = new Engine(WorldGenerator.generate(4));
+        engine = new Engine(Worlds.established(4));
         engine.world().randomEventsEnabled = false;
         view = new ColonyViewPanel(engine);
         view.setSize(700, 560);
@@ -161,9 +161,9 @@ class ColonyViewPanelTest {
             hub().stockpile.put(Resource.METAL, 30.0);
             engine.tick();
             assertTrue(view.bar().button(BuildingType.FARM).isEnabled());
-            assertFalse(view.bar().button(BuildingType.SHIPYARD).isEnabled());
-            assertEquals(Construction.whyNotBuild(hub(), BuildingType.SHIPYARD),
-                view.bar().button(BuildingType.SHIPYARD).getAccessibleContext().getAccessibleDescription());
+            assertFalse(view.bar().button(BuildingType.SPACEPORT).isEnabled());
+            assertEquals(Construction.whyNotBuild(engine.world(), hub(), BuildingType.SPACEPORT),
+                view.bar().button(BuildingType.SPACEPORT).getAccessibleContext().getAccessibleDescription());
             var spot = Placement.bestSpot(engine.world(), hub(), BuildingType.HABITAT);
             assertTrue(view.place(BuildingType.HABITAT, spot.x(), spot.z(), spot.turn(), false));
             assertFalse(view.bar().button(BuildingType.FARM).isEnabled(), "25 of the 30 METAL is spoken for");
@@ -193,7 +193,7 @@ class ColonyViewPanelTest {
             open();
             view.pick(BuildingType.FARM);
             engine.setView(View.SYSTEM_MAP);
-            engine.reset(WorldGenerator.generate(9));
+            engine.reset(Worlds.established(9));
             assertNull(view.picked());
             assertEquals(View.COLONY_VIEW, engine.view());
             assertNotNull(view.draw(300, 200, .1));
@@ -205,7 +205,7 @@ class ColonyViewPanelTest {
         JFrame[] f = new JFrame[1];
         MainViewPanel[] main = new MainViewPanel[1];
         Edt.run(() -> {
-            engine = new Engine(WorldGenerator.generate(4));
+            engine = new Engine(Worlds.established(4));
             main[0] = new MainViewPanel(engine);
             f[0] = new JFrame();
             main[0].setPreferredSize(new Dimension(400, 300));
@@ -234,7 +234,7 @@ class ColonyViewPanelTest {
 
     @Test void theTabsSwitchViews_andPlanetPicksTheColonysPlanet() throws Exception {
         Edt.run(() -> {
-            engine = new Engine(WorldGenerator.generate(4));
+            engine = new Engine(Worlds.established(4));
             MainViewPanel main = new MainViewPanel(engine);
             for (View v : List.of(View.BODY_VIEW, View.SYSTEM_MAP, View.COLONY_VIEW)) {
                 tab(main, v).doClick();

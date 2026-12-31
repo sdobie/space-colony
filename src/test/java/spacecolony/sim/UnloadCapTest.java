@@ -1,7 +1,6 @@
 package spacecolony.sim;
 
 import org.junit.jupiter.api.Test;
-import spacecolony.world.WorldGenerator;
 import static org.junit.jupiter.api.Assertions.*;
 
 class UnloadCapTest {
@@ -17,7 +16,7 @@ class UnloadCapTest {
 
     /** The starting world minus the hub's mine, so nothing there makes or uses ICE and the numbers are exact. */
     private static World hubWithoutIce() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         w.findSite("site-earth-hub").buildings.removeIf(b -> b.type == BuildingType.MINE);
         return w;
     }

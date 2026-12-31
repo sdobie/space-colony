@@ -12,7 +12,7 @@ import spacecolony.sim.ShipState;
 import spacecolony.sim.Site;
 import spacecolony.sim.World;
 import spacecolony.testutil.Edt;
-import spacecolony.world.WorldGenerator;
+import spacecolony.sim.Worlds;
 import static org.junit.jupiter.api.Assertions.*;
 import static spacecolony.ui.PanelSmokeTest.allText;
 import static spacecolony.ui.PanelSmokeTest.buttonTexts;
@@ -21,7 +21,7 @@ import static spacecolony.ui.PanelSmokeTest.paintToImage;
 /** Plan 12 §5.5: routes on ship cards, in the detail panel and on the map. */
 class RouteUiTest {
     private static World worldWithRoute() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Site mars = new Site("site-mars", "Mars Base", "mars", 0, 0, 100);
         w.findBody("mars").sites.add(mars);
         Ship s = new Ship("h", "Mule", ShipClass.HAULER, "site-earth-hub");

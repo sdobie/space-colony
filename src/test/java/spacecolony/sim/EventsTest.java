@@ -1,14 +1,13 @@
 package spacecolony.sim;
 
 import org.junit.jupiter.api.Test;
-import spacecolony.world.WorldGenerator;
 import static org.junit.jupiter.api.Assertions.*;
 
 class EventsTest {
 
     @Test
     void givenEnoughTicks_someRandomEventFires() {
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         Simulator sim = new Simulator();
         for (int i = 0; i < 5000; i++) sim.advance(w);
         long random = w.recentEvents.stream()
@@ -22,8 +21,8 @@ class EventsTest {
 
     @Test
     void sameSeed_sameEventTimeline() {
-        World a = WorldGenerator.generate(99L);
-        World b = WorldGenerator.generate(99L);
+        World a = Worlds.established(99L);
+        World b = Worlds.established(99L);
         Simulator s1 = new Simulator();
         Simulator s2 = new Simulator();
         for (int i = 0; i < 2000; i++) { s1.advance(a); s2.advance(b); }

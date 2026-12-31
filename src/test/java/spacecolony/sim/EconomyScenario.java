@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Map;
 import spacecolony.sim.commands.DispatchShipCommand;
 import spacecolony.sim.commands.QueueResearchCommand;
-import spacecolony.world.WorldGenerator;
 
 /**
  * A busy, deterministic world for economy tests: every building type at Earth Hub, a Mars
@@ -20,7 +19,7 @@ public final class EconomyScenario {
     public final Simulator sim = new Simulator();
 
     public EconomyScenario(long seed) {
-        world = WorldGenerator.generate(seed);
+        world = Worlds.established(seed);
         Site mars = new Site(MARS, "Pavonis", "mars", 0.1, -1.9, 100);
         mars.population = 50;
         mars.buildings.add(new Building(BuildingType.HABITAT, 1));
@@ -35,6 +34,7 @@ public final class EconomyScenario {
         mars.stockpile.put(Resource.HYDROGEN, 900.0);
         world.findBody("mars").sites.add(mars);
         Site jov = new Site(JOVIAN, "Cloudtop", "jovian", 0.3, 0.4, 100);
+        jov.population = 40;
         jov.buildings.add(new Building(BuildingType.POWER_PLANT, 2));
         jov.buildings.add(new Building(BuildingType.MINE, 2));
         world.findBody("jovian").sites.add(jov);
@@ -43,8 +43,8 @@ public final class EconomyScenario {
         // parity fixture doesn't depend on building costs. Explicit list: new types stay out.
         Site hub = world.findSite(HUB);
         for (BuildingType t : List.of(BuildingType.HABITAT, BuildingType.FARM, BuildingType.MINE,
-                BuildingType.REFINERY, BuildingType.POWER_PLANT, BuildingType.SHIPYARD, BuildingType.RESEARCH_LAB))
-            hub.addBuilding(new Building(t, 1));
+                BuildingType.REFINERY, BuildingType.POWER_PLANT, BuildingType.SPACEPORT, BuildingType.RESEARCH_LAB))
+            hub.addBuilding(new Building(t, t == BuildingType.SPACEPORT ? 3 : 1));
         sim.enqueue(new QueueResearchCommand("basic-mining"));
     }
 

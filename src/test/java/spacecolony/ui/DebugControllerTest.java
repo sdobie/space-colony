@@ -26,7 +26,7 @@ import spacecolony.sim.Site;
 import spacecolony.sim.World;
 import spacecolony.sim.commands.DispatchShipCommand;
 import spacecolony.testutil.Edt;
-import spacecolony.world.WorldGenerator;
+import spacecolony.sim.Worlds;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
@@ -42,7 +42,7 @@ class DebugControllerTest {
 
     @Test void toggle_mountsAndUnmountsOverlayAndMenu() throws Exception {
         Edt.run(() -> {
-            Engine e = new Engine(WorldGenerator.generate(1L));
+            Engine e = new Engine(Worlds.established(1L));
             SpaceColonyFrame f = new SpaceColonyFrame(e);
             int menus = f.getJMenuBar().getMenuCount();
             e.setDebugEnabled(true);
@@ -62,7 +62,7 @@ class DebugControllerTest {
 
     @Test void ctrlD_isBoundOnTheRootPane() throws Exception {
         Edt.run(() -> {
-            Engine e = new Engine(WorldGenerator.generate(1L));
+            Engine e = new Engine(Worlds.established(1L));
             SpaceColonyFrame f = new SpaceColonyFrame(e);
             var root = f.getRootPane();
             Object key = root.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).get(DebugController.TOGGLE_KEY);
@@ -77,7 +77,7 @@ class DebugControllerTest {
 
     @Test void stepAndTriggerActions_followPauseState() throws Exception {
         Edt.run(() -> {
-            Engine e = new Engine(WorldGenerator.generate(1L));
+            Engine e = new Engine(Worlds.established(1L));
             SpaceColonyFrame f = new SpaceColonyFrame(e);
             e.setDebugEnabled(true);
             var actions = f.debugController().actions();
@@ -95,7 +95,7 @@ class DebugControllerTest {
     @Test void overlay_showsStatusTimingsAndExceptionBanner() throws Exception {
         Edt.run(() -> {
             ExceptionLog log = new ExceptionLog(20);
-            Engine e = new Engine(WorldGenerator.generate(1L));
+            Engine e = new Engine(Worlds.established(1L));
             SpaceColonyFrame f = new SpaceColonyFrame(e, log);
             e.setDebugEnabled(true);
             e.advanceSilently(20);
@@ -113,7 +113,7 @@ class DebugControllerTest {
 
     @Test void mapOverlays_paintWithShipInTransit() throws Exception {
         Edt.run(() -> {
-            World w = WorldGenerator.generate(1L);
+            World w = Worlds.established(1L);
             Ship s = new Ship("ship-h1", "H1", ShipClass.HAULER, "site-earth-hub");
             s.setTank(Resource.HYDROGEN, 1_000_000.0);
             w.ships.add(s);

@@ -9,7 +9,7 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import spacecolony.sim.World;
-import spacecolony.world.WorldGenerator;
+import spacecolony.sim.Worlds;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SaveSlotsTest {
@@ -49,8 +49,8 @@ class SaveSlotsTest {
     @Test
     void list_newestFirst_withHeaders(@TempDir Path dir) throws Exception {
         SaveSlots s = new SaveSlots(dir);
-        World a = WorldGenerator.generate(1L); a.tick = 10; a.credits = 111;
-        World b = WorldGenerator.generate(2L); b.tick = 20; b.credits = 222;
+        World a = Worlds.established(1L); a.tick = 10; a.credits = 111;
+        World b = Worlds.established(2L); b.tick = 20; b.credits = 222;
         SaveFile.save(a, s.slotPath("alpha"));
         SaveFile.save(b, s.slotPath("beta"));
         SaveFile.save(b, s.autosavePath("beta"));
@@ -70,7 +70,7 @@ class SaveSlotsTest {
     @Test
     void list_unnamedAutosave_isAnAutosave(@TempDir Path dir) throws Exception {
         SaveSlots s = new SaveSlots(dir);
-        SaveFile.save(WorldGenerator.generate(3L), s.autosavePath(null));
+        SaveFile.save(Worlds.established(3L), s.autosavePath(null));
         SlotInfo only = s.list().get(0);
         assertEquals(SaveSlots.UNNAMED_AUTOSAVE, only.name());
         assertTrue(only.autosave());
@@ -81,7 +81,7 @@ class SaveSlotsTest {
         SaveSlots s = new SaveSlots(dir);
         Files.writeString(dir.resolve("junk.json"), "{nope");
         Files.writeString(dir.resolve("empty.json"), "[]");
-        SaveFile.save(WorldGenerator.generate(1L), s.slotPath("tmp"));
+        SaveFile.save(Worlds.established(1L), s.slotPath("tmp"));
         String good = Files.readString(s.slotPath("tmp"));
         Files.delete(s.slotPath("tmp"));
         Files.writeString(dir.resolve("old.json"), good.replace("\"schemaVersion\": " + SaveFile.SCHEMA_VERSION, "\"schemaVersion\": 99"));
@@ -96,7 +96,7 @@ class SaveSlotsTest {
     @Test
     void list_skipsTmpAndNonJson(@TempDir Path dir) throws Exception {
         SaveSlots s = new SaveSlots(dir);
-        SaveFile.save(WorldGenerator.generate(1L), s.slotPath("real"));
+        SaveFile.save(Worlds.established(1L), s.slotPath("real"));
         Files.writeString(dir.resolve("half.json.tmp"), "{");
         Files.writeString(dir.resolve("notes.txt"), "hi");
         Files.createDirectory(dir.resolve("folder.json"));
@@ -106,7 +106,7 @@ class SaveSlotsTest {
     @Test
     void delete_removesOnlyTarget(@TempDir Path dir) throws Exception {
         SaveSlots s = new SaveSlots(dir);
-        World w = WorldGenerator.generate(1L);
+        World w = Worlds.established(1L);
         SaveFile.save(w, s.slotPath("c"));
         SaveFile.save(w, s.autosavePath("c"));
         s.delete("c", false);

@@ -3,7 +3,6 @@ package spacecolony.sim;
 import org.junit.jupiter.api.Test;
 import spacecolony.sim.commands.BuildBuildingCommand;
 import spacecolony.sim.commands.UpgradeBuildingCommand;
-import spacecolony.world.WorldGenerator;
 import static org.junit.jupiter.api.Assertions.*;
 import static spacecolony.sim.BuildingType.*;
 
@@ -21,7 +20,7 @@ class ConstructionPacingTest {
 
     /** The day the factory finished, or -1. */
     static int run(long seed) {
-        World w = WorldGenerator.generate(seed);
+        World w = Worlds.established(seed);
         w.randomEventsEnabled = false;
         Site hub = w.findSite(HUB);
         Simulator sim = new Simulator();
@@ -31,8 +30,8 @@ class ConstructionPacingTest {
         boolean factoryOrdered = false;
         for (int day = 1; day <= DAYS; day++) {
             if (mine.level < 2 && !mine.isUnderConstruction()) {
-                if (Construction.whyNotUpgrade(hub, mine) == null) sim.enqueue(new UpgradeBuildingCommand(HUB, mine.id));
-            } else if (!factoryOrdered && Construction.whyNotBuild(hub, FACTORY) == null) {
+                if (Construction.whyNotUpgrade(w, hub, mine) == null) sim.enqueue(new UpgradeBuildingCommand(HUB, mine.id));
+            } else if (!factoryOrdered && Construction.whyNotBuild(w, hub, FACTORY) == null) {
                 sim.enqueue(new BuildBuildingCommand(HUB, FACTORY));
                 factoryOrdered = true;
             }
