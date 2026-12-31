@@ -9,6 +9,7 @@ import javax.imageio.ImageIO;
 import javax.swing.SwingUtilities;
 import spacecolony.engine.Engine;
 import spacecolony.engine.Speed;
+import spacecolony.sim.Building;
 import spacecolony.sim.BuildingType;
 import spacecolony.sim.Road;
 import spacecolony.sim.World;
@@ -73,6 +74,79 @@ public final class ColonyViewFilm {
             time(v, "still camera", false);
             time(v, "moving camera", true);
         });
+    }
+
+    /**
+     * A day and a night in a grown town, then a landing, a meteor with its dust, and a solar flare that
+     * puts the lights out: a frame every twentieth of a second, and a still of each.
+     */
+    public static void shootTown(File dir, World w) {
+        dir.mkdirs();
+        var hub = w.findSite(Road.HUB);
+        Engine e = new Engine(w);
+        e.setSelection(spacecolony.engine.Selection.site(hub.id));
+        ColonyViewPanel v = new ColonyViewPanel(e);
+        e.setSpeed(Speed.X1);
+        double x = hub.buildings.stream().mapToDouble(b -> b.x + 2).average().orElse(29), z = hub.buildings.stream().mapToDouble(b -> b.z + 2).average().orElse(29);
+        int[] n = {0};
+        java.util.function.BiConsumer<Double, Double> roll = (seconds, rate) -> {
+            for (int i = 0; i < seconds * FPS; i++, n[0]++) {
+                double t = n[0] / (double) FPS;
+                v.setCamera(new Camera(x, 2, z, Math.toRadians(30 + t * 1.1), Math.toRadians(33), 40));
+                if (e.world().tick > 0 && n[0] % (3 * FPS) == 0 && rate > 1) e.tick();
+                save(v.draw(1920, 1200, rate / FPS), new File(dir, String.format("f%04d.png", n[0])), 960, 600);
+            }
+        };
+        java.util.function.Consumer<String> still = name -> save(v.draw(2800, 1800, 0), new File(dir, name + ".png"), 1400, 900);
+        roll.accept(5.0, 2.0);
+        still.accept("day");
+        roll.accept(9.0, 6.4);
+        still.accept("night");
+        roll.accept(5.0, 6.4);
+        // A visitor
+        w.ships.clear();
+        e.setSpeed(Speed.X1);
+        v.refresh();
+        w.ships.add(new spacecolony.sim.Ship("visitor", "Visitor", spacecolony.sim.ShipClass.COLONIZER, hub.id));
+        v.refresh();
+        roll.accept(6.5, 1.0);
+        still.accept("landing");
+        roll.accept(4.0, 1.0);
+        hub.buildings.stream().filter(b -> b.type == BuildingType.HABITAT).findFirst().orElseThrow().damage(spacecolony.sim.EventKind.METEOR_STRIKE, w.tick);
+        hub.buildings.stream().filter(b -> b.type == BuildingType.FARM).findFirst().orElseThrow().damage(spacecolony.sim.EventKind.METEOR_STRIKE, w.tick);
+        w.emit(new spacecolony.sim.Event(w.tick, spacecolony.sim.EventSeverity.ERROR, spacecolony.sim.EventKind.METEOR_STRIKE, "Catastrophic meteor", hub.bodyId, hub.id, null));
+        hub.dustDays = 60;
+        hub.dustFactor = .5;
+        v.refresh();
+        roll.accept(1.8, 1.0);
+        still.accept("meteor");
+        roll.accept(1.2, 1.0);
+        still.accept("impact");
+        roll.accept(4.0, 1.0);
+        still.accept("crater");
+        hub.dustDays = 0;
+        for (Building b : hub.buildings) if (b.type == BuildingType.POWER_PLANT) b.offlineDays = 9;
+        hub.lastDay.powerFactor = 0;
+        v.refresh();
+        roll.accept(7.0, 1.0);
+        still.accept("flare");
+        System.out.println("the town's film: " + n[0] + " frames");
+        e.setSpeed(Speed.X1);
+        time(v, "town, still camera", false);
+        time(v, "town, moving camera", true);
+    }
+
+    private static void save(BufferedImage img, File to, int w, int h) {
+        BufferedImage small = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = small.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g.drawImage(img, 0, 0, w, h, null);
+        g.dispose();
+        try {
+            ImageIO.write(small, "png", to);
+        } catch (java.io.IOException bad) {
+            throw new java.io.UncheckedIOException(bad);
+        }
     }
 
     private static void time(ColonyViewPanel v, String what, boolean move) {

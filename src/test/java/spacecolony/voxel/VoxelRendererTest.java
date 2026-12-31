@@ -95,6 +95,45 @@ class VoxelRendererTest {
         assertEquals(before, r.renderFrame(List.of(), 0, null).getRGB(100, 80));
     }
 
+    private static Light night(float lamps, float power) {
+        return new Light(.2f, .2f, .3f, .5f, .5f, .6f, 0x0B1430, 0x24365C, 0x503010, 0, lamps, power, 0);
+    }
+
+    /** Pixels as bright as a lit window, where the whole view is one wall of {@code material}. */
+    private static int lit(int material, Light l) {
+        Mesh wall = new Mesh();
+        wall.face(Mesh.PY, 0, 0, 0, 16, 16, material == Mesh.LAMP ? 0xFFE3A6 : 0x4F8FAE, material);
+        VoxelRenderer r = renderer(200, 160);
+        r.light(l);
+        BufferedImage img = draw(r, DOWN, wall);
+        int n = 0;
+        for (int x = 0; x < 200; x += 2) for (int y = 0; y < 160; y += 2) if (((img.getRGB(x, y) >> 16) & 255) > 200) n++;
+        return n;
+    }
+
+    @Test void lampsGoOutWithThePower() {
+        int all = lit(Mesh.LAMP, night(1, 1));
+        assertTrue(all > 3000);
+        assertEquals(0, lit(Mesh.LAMP, night(1, 0)));
+        int half = lit(Mesh.LAMP, night(1, .5f));
+        assertTrue(half > all * .3 && half < all * .7, "about half the rooms: " + half);
+    }
+
+    @Test void eveningWindowsLightUpOnlyAtNightAndWithPower() {
+        assertEquals(0, lit(Mesh.EVENING, Light.day(0, 0)));
+        assertTrue(lit(Mesh.EVENING, night(1, 1)) > lit(Mesh.LAMP, night(1, 1)) * .8);
+        assertEquals(0, lit(Mesh.EVENING, night(1, 0)));
+    }
+
+    @Test void lightChangesWithoutDrawingTheStillSceneAgain() {
+        VoxelRenderer r = renderer(200, 160);
+        int day = brightness(draw(r, DOWN, ground()).getRGB(100, 80));
+        r.light(night(0, 1));
+        assertTrue(brightness(r.renderFrame(List.of(), 0, null).getRGB(100, 80)) < day * .7);
+        r.light(Light.day(0x70A8D6, 0xD0E0EC));
+        assertEquals(day, brightness(r.renderFrame(List.of(), 0, null).getRGB(100, 80)));
+    }
+
     @Test void cameraStaysOnTheMap() {
         Camera c = DOWN.panned(1e6, 1e6, 16).zoomed(100).turned(0, 9);
         assertTrue(c.x() <= 12 && c.z() <= 12);

@@ -156,7 +156,7 @@ public final class ColonyViewPanel extends JPanel {
         return null;
     }
 
-    private void refresh() {
+    void refresh() {
         String before = siteId;
         Site s = site();
         if (s == null) { snapshot = null; return; }
@@ -430,14 +430,14 @@ public final class ColonyViewPanel extends JPanel {
             renderer.size(w, h);
             if (s != drawnSnapshot) {
                 scene.show(s);
-                renderer.sky(scene.look().skyTop(), scene.look().skyLow());
                 drawnSnapshot = s;
             }
             float[] pad = scene.firstFlight();
             if (pad != null && !watching) { watching = watchLaunch = true; }
             if (pad == null) watching = watchLaunch = false;
-            if (scene.advance(play)) { renderer.renderShadows(scene.still()); still = true; }
+            if (scene.advance(play, dt)) { renderer.renderShadows(scene.still()); still = true; }
             if (still) { renderer.renderStatic(scene.still(), c); drawnCamera = c; }
+            renderer.light(scene.light(playClock));
             Mesh moving = scene.moving(playClock);
             overlay(s, moving);
             BufferedImage done = renderer.renderFrame(List.of(moving), waterClock, back);
