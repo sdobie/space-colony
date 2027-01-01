@@ -17,7 +17,7 @@ public final class BuildingModels {
     private BuildingModels() {}
 
     static final int WHITE = 0xF0EFEA, OFFWHITE = 0xDEDCD4, CONCRETE = 0xBDBCB6, PAVING = 0xCBC8BF, CHARCOAL = 0x3A4048,
-        STEEL = 0x98A4AF, DARK = 0x4A525C, TIMBER = 0xB07A48, DTIMBER = 0x8C5E36, GLASS = 0x7FB9D2, LIT = 0xFFE3A6 | VoxelModel.GLOW,
+        STEEL = 0x98A4AF, DARK = 0x4A525C, TIMBER = 0xB07A48, DTIMBER = 0x8C5E36, GLASS = 0x7FB9D2, LIT = 0xFFE3A6 | VoxelModel.LAMP,
         SOIL = 0x6B4A30, LEAF = 0x6FA83C, SEDUM = 0x86A650, WHEAT = 0xD9B44A, ORANGE = 0xE8842C, POOL = 0x5CC4D8,
         SOLAR = 0x26456F, ORE = 0xB06A3C;
 
@@ -36,10 +36,20 @@ public final class BuildingModels {
         return kept[i];
     }
 
+    /** What stands in a farm's open beds. */
+    enum Field { STUBBLE, SPROUTS, GREEN, TALL, RIPE, CUT, DRY }
+
+    private static final java.util.Map<Integer, VoxelModel> FARMS = new java.util.HashMap<>();
+
+    static synchronized VoxelModel farm(int level, int turn, Field f) {
+        int l = Math.clamp(level, 1, Construction.MAX_LEVEL);
+        return FARMS.computeIfAbsent((l * 4 + (turn & 3)) * 8 + f.ordinal(), k -> farm(l, f).turned(turn));
+    }
+
     static VoxelModel of(BuildingType t, int level) {
         return switch (t) {
             case HABITAT -> habitat(level);
-            case FARM -> farm(level);
+            case FARM -> farm(level, Field.RIPE);
             case MINE -> mine(level);
             case REFINERY -> refinery(level);
             case FURNACE -> furnace(level);
@@ -72,10 +82,11 @@ public final class BuildingModels {
 
     private static int pane(int along, int up, int h, int room, boolean mullion) {
         if (mullion) return CHARCOAL;
-        if (Mesh.hash(room, 11, 3) > .74) return LIT;
+        double use = Mesh.hash(room, 11, 3);
+        if (use > .74) return LIT;
         double sky = h <= 1 ? .5 : up / (double) (h - 1);
         if ((along + up) % 9 == 1) sky += .35;
-        return Mesh.mix(0x4F8FAE, 0xB4DDEA, Math.min(1, sky * .75));
+        return Mesh.mix(0x4F8FAE, 0xB4DDEA, Math.min(1, sky * .75)) | (use > .3 ? VoxelModel.EVENING : 0);
     }
 
     /** A round glazed storey, with a mullion every few degrees. */
@@ -139,13 +150,12 @@ public final class BuildingModels {
     }
 
     /** Crop beds beside a glasshouse with growing racks lit inside. */
-    private static VoxelModel farm(int level) {
+    private static VoxelModel farm(int level, Field f) {
         VoxelModel v = plot(BuildingType.FARM, 40, SOIL);
         for (int z = 1; z < 31; z += 3) for (int x = 1; x < 31; x++) {
             if ((x > 16 && z < 18) || x == 15 || x == 16) continue;
             boolean wheat = x > 16 || z > 18;
-            int hgt = 2 + (int) (Mesh.hash(x, z, 9) * 2);
-            v.box(x, 1, z, 1, hgt, 2, wheat ? (Mesh.hash(x, 1, z) > .5 ? WHEAT : 0xC99F3A) : (Mesh.hash(x, 2, z) > .4 ? LEAF : 0x578E30));
+            crop(v, x, z, wheat, f);
         }
         v.box(15, 0, 0, 2, 1, 32, PAVING).box(0, 0, 31, 32, 1, 1, PAVING).box(31, 0, 0, 1, 1, 32, PAVING);
         // Irrigation boom across the beds
@@ -166,6 +176,25 @@ public final class BuildingModels {
             greenRoof(v, 20, top + 2, 21, 9, 9);
         }
         return v;
+    }
+
+    /** One plant in its row, which is two voxels wide. */
+    private static void crop(VoxelModel v, int x, int z, boolean wheat, Field f) {
+        double r = Mesh.hash(x, z, 9), tone = Mesh.hash(x, wheat ? 1 : 2, z);
+        int green = tone > .4 ? LEAF : 0x578E30;
+        switch (f) {
+            case STUBBLE -> { if (r > .45) v.box(x, 1, z, 1, 1, 1, wheat ? 0xC2A765 : 0x8A7A4A); }
+            case SPROUTS -> { if (r > .3) v.box(x, 1, z, 1, 1, 1 + (int) (r * 1.9), 0x8DC04E); }
+            case GREEN -> v.box(x, 1, z, 1, 1 + (int) (r * 1.6), 2, tone > .5 ? 0x7DB545 : 0x6BA23A);
+            case TALL -> v.box(x, 1, z, 1, 2 + (int) (r * 2), 2, wheat ? (tone > .5 ? 0xA3B348 : 0x8FA840) : green);
+            case RIPE -> v.box(x, 1, z, 1, 2 + (int) (r * 2), 2, wheat ? (tone > .5 ? WHEAT : 0xC99F3A) : green);
+            case DRY -> { if (r > .25) v.box(x, 1, z, 1, 1 + (int) (r * 1.7), 2, tone > .5 ? 0x9A7B4C : 0x83663E); }
+            case CUT -> {
+                if (r > .45) v.box(x, 1, z, 1, 1, 1, wheat ? 0xC2A765 : 0x8A7A4A);
+                // Bales on the wheat, crates by the greens
+                if (x % 6 == 3 && z % 2 == 0) v.box(x, 1, z, 3, 2, 2, wheat ? 0xE2C26A : TIMBER);
+            }
+        }
     }
 
     /** White portal frames with planted shelves behind the glass. */
@@ -426,6 +455,80 @@ public final class BuildingModels {
         return v;
     }
 
+    /** Four splayed legs under a hull of radius {@code r}, which starts at height 4. */
+    private static VoxelModel legs(VoxelModel v, double r) {
+        double c = v.w / 2.0;
+        for (int sx = -1; sx <= 1; sx += 2) for (int sz = -1; sz <= 1; sz += 2) for (int j = 0; j < 6; j++) {
+            double out = (r * .72 + 2.2 - j * .4);
+            v.box((int) Math.floor(c + sx * out - .5), j, (int) Math.floor(c + sz * out - .5), j == 0 ? 2 : 1, 1, j == 0 ? 2 : 1, CHARCOAL);
+        }
+        return v.cyl(c, 2, c, r * .55, 2, DARK);
+    }
+
+    /** A freighter: containers clamped around a white core, under a glazed bridge. */
+    static VoxelModel hauler() {
+        VoxelModel v = legs(new VoxelModel(21, 40, 21), 5);
+        double c = 10.5;
+        v.cyl(c, 4, c, 4.6, 24, WHITE);
+        for (int j = 5; j < 24; j += 7) {
+            int a = j == 12 ? 0x3C9C94 : ORANGE, b = j == 12 ? SOLAR : OFFWHITE;
+            for (int y = j; y < j + 6; y++) {
+                int k = y % 2;
+                v.box(7, y, 1, 7, 1, 4, Mesh.shade(a, 1 - .09 * k)).box(7, y, 16, 7, 1, 4, Mesh.shade(a, 1 - .09 * k));
+                v.box(1, y, 7, 4, 1, 7, Mesh.shade(b, 1 - .09 * k)).box(16, y, 7, 4, 1, 7, Mesh.shade(b, 1 - .09 * k));
+            }
+        }
+        v.cyl(c, 26, c, 6.2, 1, CHARCOAL);
+        glazeRound(v, c, 28, c, 4.6, 3);
+        for (int j = 0; j < 5; j++) v.cyl(c, 31 + j, c, 4.6 * Math.sqrt(1 - j / 5.5), 1, WHITE);
+        return v.box(10, 36, 10, 1, 4, 1, STEEL);
+    }
+
+    /** Two white spheres in a frame, with an orange band round each. */
+    static VoxelModel tanker() {
+        VoxelModel v = legs(new VoxelModel(21, 44, 21), 6);
+        double c = 10.5;
+        for (int y0 : new int[] {4, 18}) for (int j = 0; j < 14; j++) {
+            double d = j + .5 - 7, r = Math.sqrt(Math.max(.5, 49 - d * d));
+            v.cyl(c, y0 + j, c, r, 1, j == 6 || j == 7 ? ORANGE : j < 2 ? OFFWHITE : WHITE);
+        }
+        for (int[] e : new int[][] {{3, 3}, {17, 3}, {3, 17}, {17, 17}}) v.box(e[0], 3, e[1], 1, 30, 1, STEEL);
+        for (int y : new int[] {10, 18, 25}) v.box(3, y, 3, 15, 1, 1, STEEL).box(3, y, 17, 15, 1, 1, STEEL).box(3, y, 3, 1, 1, 15, STEEL).box(17, y, 3, 1, 1, 15, STEEL);
+        v.cyl(c, 32, c, 4, 1, CHARCOAL);
+        glazeRound(v, c, 33, c, 3.6, 3);
+        return v.cyl(c, 36, c, 4, 1, WHITE).cyl(c, 37, c, 2.5, 1, ORANGE).box(10, 38, 10, 1, 4, 1, STEEL);
+    }
+
+    /** A tall ship for people: rings of windows, a planted deck under a glass nose. */
+    static VoxelModel colonizer() {
+        VoxelModel v = legs(new VoxelModel(21, 62, 21), 6.5);
+        double c = 10.5;
+        v.cyl(c, 4, c, 6.6, 40, WHITE);
+        for (int j = 9; j < 40; j += 7) { glazeRound(v, c, j, c, 6.7, 3); v.cyl(c, j + 3, c, 7.4, 1, OFFWHITE); }
+        v.cyl(c, 6, c, 6.7, 1, ORANGE).cyl(c, 42, c, 7.2, 1, ORANGE).cyl(c, 44, c, 6, 1, LEAF);
+        glazeRound(v, c, 45, c, 5.4, 5);
+        for (int j = 0; j < 8; j++) v.cyl(c, 50 + j, c, 5.4 * Math.sqrt(1 - j / 8.5), 1, j > 5 ? ORANGE : WHITE);
+        for (int j = 0; j < 9; j++) v.box(10, 4 + j, 1 + j / 3, 1, 1, 3, CHARCOAL).box(10, 4 + j, 17 - j / 3, 1, 1, 3, CHARCOAL)
+            .box(1 + j / 3, 4 + j, 10, 3, 1, 1, CHARCOAL).box(17 - j / 3, 4 + j, 10, 3, 1, 1, CHARCOAL);
+        return v;
+    }
+
+    /** A slim scout with a dish and two solar wings. */
+    static VoxelModel explorer() {
+        VoxelModel v = legs(new VoxelModel(21, 42, 21), 3);
+        double c = 10.5;
+        v.cyl(c, 4, c, 2.9, 20, WHITE).cyl(c, 8, c, 3, 2, ORANGE);
+        glazeRound(v, c, 20, c, 3, 3);
+        for (int s = 0; s < 2; s++) {
+            int x = s == 0 ? 1 : 14;
+            v.box(x, 13, 10, 6, 6, 1, SOLAR).box(x, 12, 10, 6, 1, 1, WHITE).box(x, 19, 10, 6, 1, 1, WHITE).box(x + 3, 13, 10, 1, 6, 1, STEEL);
+        }
+        for (int j = 0; j < 8; j++) v.cyl(c, 24 + j, c, 2.9 * Math.sqrt(1 - j / 8.0), 1, j > 5 ? ORANGE : WHITE);
+        v.box(10, 31, 10, 1, 5, 1, STEEL);
+        for (int j = 0; j < 3; j++) v.cyl(c, 34 + j, c, 1.2 + j, 1, OFFWHITE);
+        return v;
+    }
+
     /** A pump house on a deck over the river: a white tank, a glazed pump room, and a wheel in the stream. */
     private static VoxelModel pump(int level) {
         VoxelModel v = plot(BuildingType.WATER_PUMP, 34, PAVING);
@@ -502,13 +605,16 @@ public final class BuildingModels {
     static VoxelModel depot() {
         VoxelModel v = new VoxelModel(16, 14, 16);
         v.box(0, 0, 0, 16, 1, 16, CONCRETE);
-        for (int[] c : new int[][] {{1, 1, 1, 0x3C9C94}, {1, 5, 1, ORANGE}, {6, 1, 1, WHITE}, {11, 1, 1, ORANGE}, {11, 5, 1, SOLAR}})
-            for (int z = c[2]; z < c[2] + 9; z++) v.box(c[0], c[1], z, 4, 4, 1, z % 2 == 0 ? c[3] : Mesh.shade(c[3], .9));
-        v.box(1, 1, 12, 3, 3, 3, TIMBER).box(5, 1, 12, 2, 2, 2, TIMBER);
-        for (int i = 0; i < 3; i++) v.cyl(9.5 + i * 2.3, 1, 13.5, 1.2, 3, 0x4F9BC4);
         for (int x : new int[] {0, 15}) v.box(x, 1, 0, 1, 11, 1, CHARCOAL).box(x, 1, 10, 1, 11, 1, CHARCOAL);
         v.box(0, 12, 0, 16, 1, 12, WHITE);
         for (int x = 2; x < 14; x += 4) v.box(x, 12, 2, 2, 1, 8, SOLAR);
+        return v;
+    }
+
+    /** A shipping container, one of the six that fit under the depot's roof. */
+    static VoxelModel container(int rgb) {
+        VoxelModel v = new VoxelModel(4, 4, 9);
+        for (int z = 0; z < 9; z++) v.box(0, 0, z, 4, 4, 1, z % 2 == 0 ? rgb : Mesh.shade(rgb, .9));
         return v;
     }
 

@@ -5,6 +5,9 @@ public final class VoxelModel {
     public static final int PER_TILE = 8;
     /** Add to a colour to make it shine, lit or not. */
     public static final int GLOW = 1 << 24;
+    /** Or to make it a window that is lit while there is power, or only in the evening. */
+    public static final int LAMP = 2 << 24, EVENING = 3 << 24;
+    private static final int[] MATERIAL = { Mesh.PLAIN, Mesh.GLOW, Mesh.LAMP, Mesh.EVENING };
 
     public final int w, h, d;
     private final int[] v; // 0 empty, else 0x80000000 | flags | rgb
@@ -84,9 +87,9 @@ public final class VoxelModel {
         for (int y = 0; y < top; y++) for (int z = 0; z < d; z++) for (int x = 0; x < w; x++) {
             int c = v[idx(x, y, z)];
             if (c == 0) continue;
-            boolean glow = (c & GLOW) != 0;
+            int mat = MATERIAL[(c >> 24) & 3];
+            boolean glow = mat == Mesh.GLOW || mat == Mesh.LAMP; // shines evenly, corners too
             int rgb = glow ? c : Mesh.shade(c & 0xffffff, .95 + .1 * Mesh.hash(x, y, z));
-            int mat = glow ? Mesh.GLOW : Mesh.PLAIN;
             float fx = x * s, fy = y * s, fz = z * s;
             if (!solid(x + 1, y, z)) m.face(Mesh.PX, fx + s, fy, fz, s, s, glow ? rgb : ao(rgb, x + 1, y, z, 0), mat);
             if (!solid(x - 1, y, z)) m.face(Mesh.NX, fx, fy, fz, s, s, glow ? rgb : ao(rgb, x - 1, y, z, 0), mat);

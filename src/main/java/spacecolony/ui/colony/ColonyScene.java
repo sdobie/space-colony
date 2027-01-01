@@ -5,13 +5,13 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Random;
 import spacecolony.sim.BuildingType;
 import spacecolony.sim.Construction;
 import spacecolony.sim.Footprint;
 import spacecolony.sim.Placement;
 import spacecolony.ui.colony.ColonySnapshot.Planned;
 import spacecolony.ui.colony.ColonySnapshot.Standing;
+import spacecolony.voxel.Light;
 import spacecolony.voxel.Mesh;
 import spacecolony.voxel.VoxelModel;
 import spacecolony.world.ColonyMap;
@@ -25,49 +25,57 @@ final class ColonyScene {
     private static final int N = ColonyMap.SIZE;
     /** A day's new layers go up one at a time over about this many seconds, a little under a day at 1×. */
     private static final double RISE_SECONDS = 2.4;
-    private static final int DEPOT = ColonyMap.SQUARE + 1;
-    private static final int MAX_PEOPLE = 40;
-    private static final int[] SHIRTS = { 0xE8842C, 0x3C9C94, 0xD8483C, 0x3F6FB5, 0xEFE6D0, 0xE3B93A };
-
+    private static final int DEPOT = ColonyMap.SQUARE + 1, BAY_ROW = DEPOT + 2;
+    /** Seconds from one state of a field to the next. */
+    private static final double SEASON = 12;
     /** A building as drawn: how many layers show, and the mesh for that. */
     private static final class Shown {
         Standing b;
         int layers;
         double wait;
         Mesh mesh;
+        /** What stands in its fields, for a farm. */
+        BuildingModels.Field field;
     }
 
-    private static final class Walker { int x, z, fromX, fromZ; double f; }
-
-    private ColonySnapshot now;
+    /** What is on show, and what we were last told, which differ while a meteor falls. */
+    private ColonySnapshot now, latest;
+    /** Tiles with something on them, a path or water, and the depot's bays. */
+    private boolean[][] built = new boolean[N][N];
+    private final boolean[][] bays = new boolean[N][N];
     private LandMesh.Look look;
     private final Map<Integer, Shown> shown = new HashMap<>();
-    private Mesh ground, plants, paving, depot;
+    private Mesh ground, plants, paving, depot, craters;
     private boolean[][] path = new boolean[N][N];
-    private final List<int[]> pathTiles = new ArrayList<>();
-    private final List<Walker> walkers = new ArrayList<>();
-    private final Random random = new Random(1);
+    private final Stores stores = new Stores();
+    private final Townsfolk people = new Townsfolk();
+    private final Flights flights = new Flights();
+    private final Meteors meteors = new Meteors();
+    private List<Meteors.Crater> holes = List.of();
     private boolean dirty;
-    private java.util.Set<String> launchesSeen = java.util.Set.of();
-    /** Seconds since the engines lit, or negative with nothing flying. */
-    private double flight = -1;
-    private Standing flightFrom;
-    private boolean firstFlight;
+    /** How the fields are getting on, how dark it is, and the air and power on show, which change gently. */
+    private double season, night, dust, power = 1;
 
     LandMesh.Look look() { return look; }
 
     /** Takes in the latest state of the colony. */
-    void show(ColonySnapshot s) {
-        boolean newLand = now == null || now.land() != s.land();
+    void show(ColonySnapshot told) {
+        boolean elsewhere = now == null || now.land() != told.land();
+        if (elsewhere) meteors.clear();
+        meteors.show(told, elsewhere);
+        ColonySnapshot s = beforeImpact(told);
+        boolean newLand = elsewhere;
         if (newLand) {
             look = LandMesh.Look.of(s.bodyId());
             ground = LandMesh.ground(s.land(), look);
             depot = new Mesh();
-            depot.add(BuildingModels.depot().mesh(), DEPOT, s.land().y(DEPOT, DEPOT), DEPOT);
+            float y = s.land().y(DEPOT, DEPOT);
+            depot.add(BuildingModels.depot().mesh(), DEPOT, y, DEPOT);
+            Stores.bays(depot, ColonyMap.SQUARE, y + .02f, BAY_ROW);
             shown.clear();
-            walkers.clear();
-            launchesSeen = s.launches();
-            flight = -1;
+            people.clear();
+            dust = s.town().dust();
+            power = s.town().power();
             dirty = true;
         }
         boolean moved = newLand;
@@ -91,16 +99,28 @@ final class ColonyScene {
             }
         }
         now = s;
-        for (String key : s.launches()) if (!launchesSeen.contains(key)) launch(key.equals(ColonySnapshot.FIRST_LAUNCH));
-        launchesSeen = s.launches();
-        if (moved) { layPaths(); dirty = true; }
-        int people = s.population() <= 0 ? 0 : Math.min(MAX_PEOPLE, 2 + s.population() / 12);
-        while (walkers.size() > people) walkers.removeLast();
-        while (walkers.size() < people) walkers.add(new Walker());
-        for (Walker w : walkers) if (!path[w.x][w.z] || !path[w.fromX][w.fromZ]) spawn(w);
+        latest = told;
+        if (moved || !holes.equals(meteors.craters(s, built))) { layPaths(); dirty = true; }
+        stores.show(s.town().stock(), ColonyMap.SQUARE, s.land().y(DEPOT, DEPOT) + .02f, BAY_ROW, DEPOT, DEPOT);
+        flights.show(s, newLand);
+        people.show(s, path, bays, new int[] {DEPOT + 2, DEPOT + 1});
+    }
+
+    /** What a meteor is still falling towards looks whole until it lands. */
+    private ColonySnapshot beforeImpact(ColonySnapshot s) {
+        if (!meteors.falling()) return s;
+        return new ColonySnapshot(s.siteId(), s.bodyId(), s.land(), s.buildings().stream().map(b -> meteors.coming(b.id()) ? b.unhurt() : b).toList(),
+            s.planned(), s.population(), s.day(), s.town(), s.ships(), s.left(), s.strikes());
     }
 
     private static VoxelModel model(Standing b) { return BuildingModels.get(b.type(), b.level(), b.turn(), b.damaged()); }
+
+    private BuildingModels.Field field(Standing b) {
+        if (b.type() != BuildingType.FARM || b.damaged()) return null;
+        if (b.dry()) return BuildingModels.Field.DRY;
+        // Neighbours are at different points of the year, but all change together.
+        return BuildingModels.Field.values()[(int) ((season / SEASON + 3 + b.id() % 3 * 2) % 6)];
+    }
 
     private static int target(Standing b) {
         int top = model(b).top();
@@ -111,8 +131,16 @@ final class ColonyScene {
     int layers(int id) { return shown.get(id).layers; }
 
     /** Moves time on by {@code dt} seconds; true when the still scene must be drawn again. */
-    boolean advance(double dt) {
+    boolean advance(double dt) { return advance(dt, dt); }
+
+    /** As above, with {@code real} seconds gone by outside the game, which may be paused. */
+    boolean advance(double dt, double real) {
         if (now == null) return false;
+        if (meteors.advance(real)) show(latest);
+        season += dt;
+        double ease = 1 - Math.exp(-real * 1.5);
+        dust += (now.town().dust() - dust) * ease;
+        power += (now.town().power() - power) * ease;
         for (Shown s : shown.values()) {
             int target = target(s.b);
             s.wait += dt;
@@ -122,10 +150,14 @@ final class ColonyScene {
                 s.wait = 0;
                 s.mesh = null;
             } else if (s.layers > target) { s.layers = target; s.mesh = null; }
+            if (s.b.working() || s.b.dry() || s.field == null) {
+                BuildingModels.Field f = field(s.b);
+                if (f != s.field) { s.field = f; s.mesh = null; }
+            }
             if (s.mesh == null) { s.mesh = build(s); dirty = true; }
         }
-        for (Walker w : walkers) walk(w, dt * .65);
-        if (flight >= 0 && (flight += dt) > FLIGHT_SECONDS) flight = -1;
+        people.advance(dt, night);
+        flights.advance(dt);
         boolean d = dirty;
         dirty = false;
         return d;
@@ -133,9 +165,9 @@ final class ColonyScene {
 
     private Mesh build(Shown s) {
         Standing b = s.b;
-        VoxelModel v = model(b);
+        VoxelModel v = s.field == null || b.damaged() ? model(b) : BuildingModels.farm(b.level(), b.turn(), s.field);
         Mesh m = new Mesh();
-        float y = floor(b);
+        float y = floor(now, b);
         m.add(v.mesh(s.layers), b.x(), y + .001f, b.z());
         if (b.type() == BuildingType.WATER_PUMP) for (double[] p : new double[][] {{1, 22.5}, {10, 22.5}, {1, 17}, {10, 17}}) {
             float[] c = at(b, p[0], 0, p[1], y); // piles, from the river bed to the deck
@@ -156,7 +188,7 @@ final class ColonyScene {
 
     /** Everything that stays put. */
     List<Mesh> still() {
-        List<Mesh> out = new ArrayList<>(List.of(ground, paving, plants, depot));
+        List<Mesh> out = new ArrayList<>(List.of(ground, paving, plants, depot, craters));
         for (Shown s : shown.values()) if (s.mesh != null) out.add(s.mesh);
         return out;
     }
@@ -183,10 +215,16 @@ final class ColonyScene {
             }
         }
         for (Standing b : now.buildings()) link(land, taken, b);
-        pathTiles.clear();
-        for (int x = 0; x < N; x++) for (int z = 0; z < N; z++) if (path[x][z]) {
-            pathTiles.add(new int[] {x, z});
-            cleared[x][z] = true;
+        for (int x = 0; x < N; x++) for (int z = 0; z < N; z++) {
+            if (path[x][z]) cleared[x][z] = true;
+            built[x][z] = taken[x][z] || path[x][z];
+            bays[x][z] = ColonyMap.inSquare(x, z) && z == BAY_ROW;
+        }
+        holes = meteors.craters(now, built);
+        craters = new Mesh();
+        for (Meteors.Crater c : holes) {
+            Meteors.crater(craters, land, c);
+            for (int x = c.x() - 1; x <= c.x() + 1; x++) for (int z = c.z() - 1; z <= c.z() + 1; z++) if (ColonyMap.inside(x, z)) cleared[x][z] = true;
         }
         paving = LandMesh.paving(land, path);
         plants = LandMesh.scatter(land, look, cleared);
@@ -237,45 +275,20 @@ final class ColonyScene {
 
     boolean isPath(int x, int z) { return path[x][z]; }
 
-    // ---- people ----
-
-    private void spawn(Walker w) {
-        int[] t = pathTiles.get(random.nextInt(pathTiles.size()));
-        w.x = w.fromX = t[0];
-        w.z = w.fromZ = t[1];
-        w.f = random.nextDouble();
-    }
-
-    private void walk(Walker w, double step) {
-        w.f += step;
-        if (w.f < 1) return;
-        w.f -= (int) w.f;
-        int px = w.fromX, pz = w.fromZ, go = random.nextInt(4);
-        w.fromX = w.x;
-        w.fromZ = w.z;
-        // Turn back only at a dead end.
-        for (int q = 0; q < 4; q++) {
-            int[] s = STEPS[(go + q) & 3];
-            int x = w.fromX + s[0], z = w.fromZ + s[1];
-            if (ColonyMap.inside(x, z) && path[x][z] && (x != px || z != pz)) { w.x = x; w.z = z; return; }
-        }
-        w.x = px;
-        w.z = pz;
-    }
-
     // ---- everything that moves ----
 
     /** {@code time}: seconds of game animation, which stops while the game is paused. */
     Mesh moving(double time) {
         Mesh m = new Mesh();
         if (now == null) return m;
-        for (int i = 0; i < walkers.size(); i++) person(m, walkers.get(i), i, time);
+        m.add(stores.mesh(), 0, 0, 0);
+        people.draw(m, now.land(), time, night);
         for (Shown s : shown.values()) {
             Standing b = s.b;
-            float y = floor(b);
+            float y = floor(now, b);
             VoxelModel v = model(b);
-            if (b.damaged()) smoke(m, b, Footprint.of(b.type()).w() * 4, v.top() * .55, Footprint.of(b.type()).d() * 4, time, y, .8f, 0x2E2B2A, 0x6A6664);
-            if (b.rocket() > 0 && !(flight >= 0 && b.id() == flightFrom.id())) stand(m, b, y);
+            if (b.damaged()) smoke(m, b, Footprint.of(b.type()).w() * 4, v.top() * .55, Footprint.of(b.type()).d() * 4, time, y, 1.25f, 0x2E2B2A, 0x6A6664);
+            if (b.offline()) sparks(m, b, v.top(), time, y);
             if (b.underConstruction() || s.layers < v.top()) { crane(m, b, y, v.top() / 8f, time); continue; }
             if (!b.working()) continue;
             switch (b.type()) {
@@ -292,81 +305,46 @@ final class ColonyScene {
                 default -> { }
             }
         }
-        if (flight >= 0) fly(m, flight);
+        flights.draw(m);
+        meteors.draw(m);
         for (Planned p : now.planned()) m.add(BuildingModels.get(p.type(), 1, p.turn(), false).mesh().ghost(0x8FD0FF, .55), p.x(), Placement.floor(now.land(), p.type(), p.x(), p.z(), p.turn()) + .02f, p.z());
         return m;
     }
 
-    private float floor(Standing b) { return Placement.floor(now.land(), b.type(), b.x(), b.z(), b.turn()); }
+    static float floor(ColonySnapshot s, Standing b) { return Placement.floor(s.land(), b.type(), b.x(), b.z(), b.turn()); }
 
-    // ---- the rocket ----
-
-    static final double FLIGHT_SECONDS = 15;
-    private static final double HOLD = 1.8;
-    private static final VoxelModel ROCKET = BuildingModels.rocket();
-    private static final Mesh ROCKET_MESH = ROCKET.mesh();
-    private static final float ROCKET_HALF = ROCKET.w / 16f;
-
-    /** Sends a rocket up from the first spaceport that has a tower. */
-    private void launch(boolean first) {
-        for (Standing b : now.buildings()) if (b.type() == BuildingType.SPACEPORT && b.level() >= Construction.SPACEPORT_READY) {
-            flight = 0;
-            flightFrom = b;
-            firstFlight = first;
-            return;
-        }
+    /** The light at {@code time}, on the clock {@link #moving} goes by. */
+    Light light(double time) {
+        night = Daylight.night(time);
+        // Losing a tenth of the power puts out a good deal more than a tenth of the lights, so that it shows.
+        return Daylight.at(time, look, dust, now.town().flare(), power * power);
     }
 
     /** The middle of the pad the first rocket is leaving, or null when it isn't. */
-    float[] firstFlight() { return flight < 0 || !firstFlight ? null : pad(flightFrom, floor(flightFrom)); }
+    float[] firstFlight() { return flights.firstPad(); }
+    double flightHeight() { return flights.firstHeight(); }
 
-    double flightHeight() { return climb(flight); }
+    Townsfolk people() { return people; }
+    Flights flights() { return flights; }
+    Stores stores() { return stores; }
+    BuildingModels.Field field(int id) { return shown.get(id).field; }
+    int craters() { return holes.size(); }
+    boolean meteorFalling() { return meteors.falling(); }
 
-    /** How high, in tiles, a rocket is {@code t} seconds after its engines light. */
-    static double climb(double t) { double u = Math.max(0, t - HOLD); return .42 * u * u; }
-
-    private static float[] pad(Standing b, float y) { return at(b, BuildingModels.PAD_X, BuildingModels.PAD_TOP, BuildingModels.PAD_Z, y); }
-
-    private static void stand(Mesh m, Standing b, float y) {
-        float[] c = pad(b, y);
-        m.add(b.rocket() >= 1 ? ROCKET_MESH : ROCKET.mesh((int) Math.round(b.rocket() * ROCKET.h)), c[0] - ROCKET_HALF, c[1], c[2] - ROCKET_HALF);
-    }
-
-    /** The rocket on its flame, the cloud it leaves on the ground and the trail behind it. */
-    private void fly(Mesh m, double t) {
-        float[] c = pad(flightFrom, floor(flightFrom));
-        double up = climb(t), shake = t < HOLD + 1 ? .015 * Math.sin(t * 60) : 0;
-        float base = c[1] + (float) up;
-        m.add(ROCKET_MESH, c[0] - ROCKET_HALF + (float) shake, base, c[2] - ROCKET_HALF);
-        if (t > .3) for (int i = 0; i < 3; i++) {
-            float x = c[0] + (i - 1) * .87f;
-            double reach = (i == 1 ? 2.4 : 1.7) * Math.min(1, t - .3) * (.85 + .15 * Math.sin(t * 47 + i * 2));
-            for (int k = 0; k < 10; k++) {
-                float s = (i == 1 ? .85f : .5f) * (1 - k / 11f), y = base - (float) (reach * (k + 1) / 10);
-                if (y < c[1] - .3f) break;
-                m.box(x - s / 2, y, c[2] - s / 2, s, (float) reach / 10, s, Mesh.mix(0xFFF6D0, 0xFF6A1E, k / 9.0), Mesh.GLOW);
+    /** Now and then a spark jumps from a plant that a flare has knocked out. */
+    private static void sparks(Mesh m, Standing b, int top, double t, float y) {
+        Footprint f = Footprint.of(b.type());
+        for (int i = 0; i < 5; i++) {
+            double beat = t * .45 + i * .37, age = beat - Math.floor(beat);
+            if (age > .35) continue;
+            int n = (int) Math.floor(beat);
+            float[] c = at(b, (.15 + .7 * Mesh.hash(n, i, 1)) * f.w() * 8, top * (.35 + .4 * Mesh.hash(n, i, 2)), (.15 + .7 * Mesh.hash(n, i, 3)) * f.d() * 8, y);
+            for (int k = 0; k < 6; k++) {
+                double a = Mesh.hash(n, i, k + 10) * 6.28, out = age * (1 + 2 * Mesh.hash(k, n, i));
+                float s = (float) (.2 * (1 - age * 2));
+                m.box((float) (c[0] + Math.cos(a) * out), (float) (c[1] + 1.6 * age - 5 * age * age), (float) (c[2] + Math.sin(a) * out), s, s, s, k % 2 == 0 ? 0xD8F6FF : 0x7CC8FF, Mesh.GLOW);
             }
         }
-        double fade = Math.clamp((FLIGHT_SECONDS - t) / 5, 0, 1);
-        for (int i = 0; i < 130; i++) {
-            double a = Mesh.hash(i, 1, 5) * 2 * Math.PI, born = Mesh.hash(i, 2, 5) * 3;
-            if (t < born) continue;
-            double out = (1 - Math.exp(-(t - born) * .55)) * (1.6 + 4.4 * Mesh.hash(i, 3, 5));
-            float s = (float) ((.3 + .75 * Mesh.hash(i, 4, 5)) * Math.min(1, (t - born) * 1.4) * fade);
-            puff(m, c[0] + Math.cos(a) * out, c[1] - .3 + s * .2 + .25 * (t - born) * Mesh.hash(i, 6, 5), c[2] + Math.sin(a) * out, s, i);
-        }
-        for (int i = 0; i < 170; i++) {
-            double high = i * .3;
-            if (high > up - 2) break;
-            double age = t - HOLD - Math.sqrt(high / .42);
-            float s = (float) ((.35 + .16 * age) * fade);
-            puff(m, c[0] + age * .18 + (Mesh.hash(i, 7, 5) - .5) * (.3 + age * .2), c[1] + high, c[2] + (Mesh.hash(i, 8, 5) - .5) * (.3 + age * .2), s, i);
-        }
-    }
-
-    private static void puff(Mesh m, double x, double y, double z, float s, int i) {
-        if (s < .06) return;
-        m.box((float) x - s / 2, (float) y, (float) z - s / 2, s, s * .85f, s, Mesh.mix(0xE4E2DE, 0xFBFAF8, Mesh.hash(i, 9, 5)), Mesh.PLAIN);
     }
 
     /** The building about to be placed, see-through, on a green or red plot. */
@@ -386,7 +364,7 @@ final class ColonyScene {
     /** A bright frame on the ground around a building. */
     void outline(Mesh into, Standing b, int rgb) {
         Footprint f = Footprint.of(b.type(), b.turn());
-        float y = floor(b), t = .1f, x = b.x() - t, z = b.z() - t, w = f.w() + 2 * t, d = f.d() + 2 * t;
+        float y = floor(now, b), t = .1f, x = b.x() - t, z = b.z() - t, w = f.w() + 2 * t, d = f.d() + 2 * t;
         into.box(x, y, z, w, .12f, t, rgb, Mesh.GLOW);
         into.box(x, y, z + d - t, w, .12f, t, rgb, Mesh.GLOW);
         into.box(x, y, z, t, .12f, d, rgb, Mesh.GLOW);
@@ -394,7 +372,7 @@ final class ColonyScene {
     }
 
     /** A model point in map units, following the building's turn. */
-    private static float[] at(Standing b, double vx, double vy, double vz, float y) {
+    static float[] at(Standing b, double vx, double vy, double vz, float y) {
         Footprint f = Footprint.of(b.type());
         double w = f.w() * 8, d = f.d() * 8, x = vx, z = vz;
         for (int i = 0; i < (b.turn() & 3); i++) {
@@ -406,25 +384,6 @@ final class ColonyScene {
             d = s;
         }
         return new float[] { (float) (b.x() + x / 8), (float) (y + vy / 8), (float) (b.z() + z / 8) };
-    }
-
-    private void person(Mesh m, Walker w, int i, double t) {
-        double f = w.f;
-        float lane = .3f + (float) Mesh.hash(i, 3, 3) * .4f;
-        float x = (float) (w.fromX + (w.x - w.fromX) * f) + lane, z = (float) (w.fromZ + (w.z - w.fromZ) * f) + lane;
-        float y = (float) (now.land().y(w.fromX, w.fromZ) * (1 - f) + now.land().y(w.x, w.z) * f) + .02f
-            + (float) Math.abs(Math.sin(t * 7 + i)) * .03f;
-        boolean suit = !now.land().living();
-        m.box(x - .07f, y, z - .06f, .14f, .14f, .12f, suit ? 0xC9CDD2 : 0x3B4252, Mesh.PLAIN);
-        m.box(x - .09f, y + .14f, z - .075f, .18f, .19f, .15f, suit ? 0xEDEFF1 : SHIRTS[i % SHIRTS.length], Mesh.PLAIN);
-        if (suit) {
-            m.box(x - .09f, y + .33f, z - .09f, .18f, .18f, .18f, 0xE3A83C, Mesh.PLAIN);
-            m.box(x - .07f, y + .17f, z - .15f, .14f, .17f, .08f, SHIRTS[i % SHIRTS.length], Mesh.PLAIN);
-            return;
-        }
-        m.box(x - .07f, y + .33f, z - .07f, .14f, .14f, .14f, Mesh.mix(0xE8BE98, 0x7A4E30, Mesh.hash(i, 9, 2)), Mesh.PLAIN);
-        m.box(x - .08f, y + .44f, z - .08f, .16f, .06f, .16f, i % 3 == 0 ? 0xF0C030 : 0x5A3B22, Mesh.PLAIN);
-        if (i % 4 == 1) m.box(x - .1f, y + .2f, z + .08f, .2f, .16f, .14f, 0xB98A4E, Mesh.PLAIN);
     }
 
     private static void wheel(Mesh m, Standing b, double cx, double cy, double cz, double r, double a, float y) {

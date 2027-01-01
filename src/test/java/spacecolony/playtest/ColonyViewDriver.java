@@ -25,8 +25,8 @@ import spacecolony.sim.Worlds;
 import spacecolony.world.WorldGenerator;
 
 /**
- * Screenshots of the road to space (Plans 15 and 16), a short film's frames and a frame-time report, from the real game window.
- * Run via {@code ./gradlew colonyShot}; pictures land in build/playtest/colony.
+ * Screenshots of the road to space and the living town (Plans 15 to 17), the frames of two short films and a frame-time report, from the real game window.
+ * Run via {@code ./gradlew colonyShot}, or {@code --args="DIR window|town|opening"} for one part of it; pictures land in build/playtest/colony.
  */
 public class ColonyViewDriver {
     private static final long SEED = 4242;
@@ -35,6 +35,9 @@ public class ColonyViewDriver {
     public static void main(String[] args) throws Exception {
         if (args.length > 0) dir = new File(args[0]);
         dir.mkdirs();
+        String part = args.length > 1 ? args[1] : "all";
+        if (part.equals("opening")) { ColonyViewFilm.shoot(new File(dir, "film"), SEED, ColonyViewDriver::order); System.exit(0); }
+        if (part.equals("town")) { SwingUtilities.invokeAndWait(ColonyViewDriver::town); System.exit(0); }
         World w = WorldGenerator.generate(SEED);
         w.randomEventsEnabled = false;
         Site hub = w.findSite(Road.HUB);
@@ -87,9 +90,28 @@ public class ColonyViewDriver {
         Thread.sleep(300);
         shot(frame[0], "8-solar-system");
         SwingUtilities.invokeAndWait(frame[0]::dispose);
+        if (part.equals("window")) System.exit(0);
+        SwingUtilities.invokeAndWait(ColonyViewDriver::town);
+        rngReset();
         ColonyViewFilm.shoot(new File(dir, "film"), SEED, ColonyViewDriver::order);
         System.exit(0);
     }
+
+    /** A grown town by day and night, and through a run of bad luck. */
+    private static void town() {
+        rngReset();
+        World w = WorldGenerator.generate(SEED);
+        w.randomEventsEnabled = false;
+        Site hub = w.findSite(Road.HUB);
+        Engine e = new Engine(w);
+        play(e, () -> Road.whyNotLaunch(w) == null);
+        e.enqueue(new LaunchCommand());
+        play(e, () -> hub.buildings.size() >= 20 && hub.population > 250);
+        System.out.println("the town: " + hub.buildings.size() + " buildings, " + hub.population + " people, day " + w.tick);
+        ColonyViewFilm.shootTown(new File(dir, "town"), w);
+    }
+
+    private static void rngReset() { ContinuousPlayTester.rng = null; }
 
     /** What a balanced play-tester would order today, or null. */
     private static Command order(World w) {

@@ -11,7 +11,9 @@ public final class Mesh {
     /** Face directions. */
     public static final int PX = 0, NX = 1, PY = 2, NY = 3, PZ = 4, NZ = 5;
     /** Materials, packed above the direction. */
-    public static final int PLAIN = 0, WATER = 1, GLOW = 2, GHOST = 3;
+    public static final int PLAIN = 0, WATER = 1, GLOW = 2, GHOST = 3,
+        /** A window with its light on while there is power, and one that lights up in the evening. */
+        LAMP = 4, EVENING = 5;
 
     /** x, y, z, first extent, second extent. */
     float[] pos = new float[5 * 256];
@@ -34,7 +36,7 @@ public final class Mesh {
     public float at(int i, int k) { return pos[i * 5 + k]; }
     public int rgb(int i) { return col[i] & 0xffffff; }
     public int dir(int i) { return (col[i] >> 24) & 7; }
-    public int material(int i) { return (col[i] >> 27) & 3; }
+    public int material(int i) { return (col[i] >> 27) & 7; }
 
     /** This mesh as a see-through copy, tinted {@code t} of the way to {@code rgb}. */
     public Mesh ghost(int rgb, double t) {
@@ -59,7 +61,7 @@ public final class Mesh {
         for (int i = 0; i < m.n; i++) {
             int p = i * 5, c = m.col[i];
             face((c >> 24) & 7, m.pos[p] + ox, m.pos[p + 1] + oy, m.pos[p + 2] + oz,
-                m.pos[p + 3], m.pos[p + 4], c, (c >> 27) & 3);
+                m.pos[p + 3], m.pos[p + 4], c, (c >> 27) & 7);
         }
     }
 

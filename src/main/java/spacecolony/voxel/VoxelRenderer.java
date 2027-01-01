@@ -31,7 +31,7 @@ public final class VoxelRenderer {
     private final float[] sr = new float[3], su = new float[3];
     private final float sunScale, sunCx, sunCy;
 
-    private int skyTop = 0x70A8D6, skyLow = 0xD0E0EC;
+    private Light light = Light.day(0x70A8D6, 0xD0E0EC);
 
     private final Batch[] batches = new Batch[THREADS];
     { for (int i = 0; i < THREADS; i++) batches[i] = new Batch(); }
@@ -67,8 +67,8 @@ public final class VoxelRenderer {
         focal = (float) (h / 2.0 / Math.tan(Camera.FOV / 2));
     }
 
-    /** Sky colours at the top and bottom of the view; far ground fades towards the lower one. */
-    public synchronized void sky(int top, int low) { skyTop = top; skyLow = low; }
+    /** How the next frames are lit. Costs nothing to change: the still scene is kept unlit. */
+    public synchronized void light(Light l) { light = l; }
 
     public int width() { return w; }
     public int height() { return h; }
@@ -153,7 +153,7 @@ public final class VoxelRenderer {
             else front = switch (dir) {
                 case Mesh.PX -> camX > x; case Mesh.NX -> camX < x; case Mesh.PY -> camY > y; case Mesh.NY -> camY < y;
                 case Mesh.PZ -> camZ > z; default -> camZ < z; };
-            if (!front || (sun && ((c >> 27) & 3) == Mesh.GHOST)) continue;
+            if (!front || (sun && ((c >> 27) & 7) == Mesh.GHOST)) continue;
             boolean ok = true;
             for (int v = 0; v < 4; v++) {
                 boolean a1 = v == 1 || v == 2, a2 = v >= 2;
@@ -202,7 +202,7 @@ public final class VoxelRenderer {
         if (ya >= yb) return;
         float A = v[o + 8], B = v[o + 9], C = v[o + 10];
         int c = b.c[q];
-        boolean ghost = ((c >> 27) & 3) == Mesh.GHOST;
+        boolean ghost = ((c >> 27) & 7) == Mesh.GHOST;
         for (int y = ya; y < yb; y++) {
             float yc = y + .5f, xl = Float.MAX_VALUE, xr = -Float.MAX_VALUE;
             for (int e = 0; e < 4; e++) {
@@ -227,17 +227,30 @@ public final class VoxelRenderer {
     private void light(int y0, int y1, float time) {
         float[] sunOn = { Math.max(0, -sx), Math.max(0, sx), Math.max(0, -sy), 0, Math.max(0, -sz), Math.max(0, sz) };
         float half = SHADOW / 2f;
+        final Light l = light;
+        final int skyTop = l.skyTop(), skyLow = l.skyLow(), hr = (l.hazeColour() >> 16) & 255, hg = (l.hazeColour() >> 8) & 255, hb = l.hazeColour() & 255;
+        final float dust = l.haze(), lamps = l.lamps(), power = l.power(), stars = l.stars();
         for (int y = y0; y < y1; y++) {
             float b = -(y + .5f - h / 2f) / focal, g = (float) y / h;
             int sky = Mesh.mix(skyTop, skyLow, g);
             float dx0 = fx + ux * b, dy = fy + uy * b, dz0 = fz + uz * b;
             for (int x = 0, i = y * w; x < w; x++, i++) {
                 float iz = depth[i];
-                if (iz <= 0) { out[i] = sky; continue; }
-                int c = col[i], dir = (c >> 24) & 7, mat = (c >> 27) & 3;
-                if (mat >= Mesh.GLOW) { out[i] = c & 0xffffff; continue; }
+                if (iz <= 0) { out[i] = stars <= 0 ? sky : star(sky, stars, dx0 + rx * (x + .5f - w / 2f) / focal, dy, dz0 + rz * (x + .5f - w / 2f) / focal); continue; }
+                int c = col[i], dir = (c >> 24) & 7, mat = (c >> 27) & 7;
+                if (mat == Mesh.GLOW || mat == Mesh.GHOST) { out[i] = c & 0xffffff; continue; }
                 float a = (x + .5f - w / 2f) / focal, z = 1 / iz;
                 float px = camX + (dx0 + rx * a) * z, py = camY + dy * z, pz = camZ + (dz0 + rz * a) * z;
+                float shine = 0;
+                if (mat >= Mesh.LAMP) {
+                    // Rooms half a tile across, found from just behind the glass.
+                    float in = .06f;
+                    double room = Mesh.hash((int) Math.floor((px + (dir == 0 ? -in : dir == 1 ? in : 0)) * 2), (int) Math.floor(py * 1.4f),
+                        (int) Math.floor((pz + (dir == 4 ? -in : dir == 5 ? in : 0)) * 2) + 400);
+                    boolean on = room < power;
+                    if (mat == Mesh.LAMP) { if (on) { out[i] = c & 0xffffff; continue; } c = DARK_ROOM | c & 0xff000000; }
+                    else if (on) shine = Math.max(0, Math.min(1, lamps * 2.4f - (float) (room / Math.max(.01f, power)) * 1.4f));
+                }
                 float lit = sunOn[dir], sh = 0;
                 if (lit > 0) {
                     float e = .05f;
@@ -253,20 +266,32 @@ public final class VoxelRenderer {
                            + (shadow[k + SHADOW] > d ? 0 : (1 - fu) * fv) + (shadow[k + SHADOW + 1] > d ? 0 : fu * fv);
                     } else sh = 1;
                 }
-                float amb = SKY_LIGHT[dir], s = lit * sh * .80f;
-                float r = ((c >> 16) & 255) * (amb * .94f + s * 1.06f), gg = ((c >> 8) & 255) * (amb + s), bl = (c & 255) * (amb * 1.10f + s * .84f);
+                float amb = SKY_LIGHT[dir], s = lit * sh;
+                float r = ((c >> 16) & 255) * (amb * l.skyR() + s * l.sunR()), gg = ((c >> 8) & 255) * (amb * l.skyG() + s * l.sunG()),
+                    bl = (c & 255) * (amb * l.skyB() + s * l.sunB());
                 if (mat == Mesh.WATER) {
                     // Blocky ripples, eight to a tile, drifting with the current.
                     int wx = (int) Math.floor(px * 8), wz = (int) Math.floor(pz * 8);
                     double ripple = Math.sin(wx * .55 + time * 1.7) + Math.sin(wz * .8 - time * 1.3) + Math.sin((wx + wz) * .33 + time);
-                    if (ripple > 2.1 && sh > .5f) { r += 62; gg += 62; bl += 56; }
-                    else { float k = (float) ripple * 5; r += k; gg += k; bl += k; }
+                    if (ripple > 2.1 && sh > .5f) { float k = 75 * l.sunG(); r += k; gg += k; bl += k * .9f; }
+                    else { float k = (float) ripple * 5 * l.skyG(); r += k; gg += k; bl += k; }
                 }
+                if (shine > 0) { r += (255 - r) * shine; gg += (214 - gg) * shine; bl += (140 - bl) * shine; }
                 float haze = Math.max(0, Math.min(.28f, (z - 50) / 160f));
                 r += (((skyLow >> 16) & 255) - r) * haze; gg += (((skyLow >> 8) & 255) - gg) * haze; bl += ((skyLow & 255) - bl) * haze;
+                if (dust > 0) { float k = dust * Math.min(.62f, .16f + z / 150f); r += (hr - r) * k; gg += (hg - gg) * k; bl += (hb - bl) * k; }
                 out[i] = clamp(r) << 16 | clamp(gg) << 8 | clamp(bl);
             }
         }
+    }
+
+    private static final int DARK_ROOM = 0x2C343C;
+
+    /** The sky in this direction, with a star in it here and there. */
+    private static int star(int sky, float stars, float x, float y, float z) {
+        float k = 620 / (float) Math.sqrt(x * x + y * y + z * z);
+        double at = Mesh.hash((int) Math.floor(x * k), (int) Math.floor(y * k), (int) Math.floor(z * k));
+        return at < .9988 ? sky : Mesh.mix(sky, 0xF4F6FF, stars * (at > .9995 ? 1 : .6));
     }
 
     private static int clamp(float v) { return v < 0 ? 0 : v > 255 ? 255 : (int) v; }
