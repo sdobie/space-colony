@@ -22,15 +22,15 @@ public final class BuildingModels {
         SOLAR = 0x26456F, ORE = 0xB06A3C;
 
     private static final int VERSIONS = 2 * Construction.MAX_LEVEL;
-    private static final Map<BuildingType, VoxelModel[]> TURNED = new EnumMap<>(BuildingType.class);
+    private static final Map<Style, Map<BuildingType, VoxelModel[]>> TURNED = new EnumMap<>(Style.class);
 
     /** The model of a level-{@code level} building after {@code turn} quarter turns; kept once made. */
-    static synchronized VoxelModel get(BuildingType t, int level, int turn, boolean wrecked) {
-        VoxelModel[] kept = TURNED.computeIfAbsent(t, k -> new VoxelModel[4 * VERSIONS]);
+    static synchronized VoxelModel get(BuildingType t, int level, int turn, boolean wrecked, Style style) {
+        VoxelModel[] kept = TURNED.computeIfAbsent(style, k -> new EnumMap<>(BuildingType.class)).computeIfAbsent(t, k -> new VoxelModel[4 * VERSIONS]);
         int l = Math.max(1, Math.min(Construction.MAX_LEVEL, level));
         int i = (turn & 3) * VERSIONS + (l - 1) * 2 + (wrecked ? 1 : 0);
         if (kept[i] == null) {
-            VoxelModel v = of(t, l).turned(turn);
+            VoxelModel v = of(t, l, style).turned(turn);
             kept[i] = wrecked ? v.wrecked() : v;
         }
         return kept[i];
@@ -41,9 +41,50 @@ public final class BuildingModels {
 
     private static final java.util.Map<Integer, VoxelModel> FARMS = new java.util.HashMap<>();
 
-    static synchronized VoxelModel farm(int level, int turn, Field f) {
+    static synchronized VoxelModel farm(int level, int turn, Field f, Style style) {
         int l = Math.clamp(level, 1, Construction.MAX_LEVEL);
-        return FARMS.computeIfAbsent((l * 4 + (turn & 3)) * 8 + f.ordinal(), k -> farm(l, f).turned(turn));
+        return FARMS.computeIfAbsent(((l * 4 + (turn & 3)) * 8 + f.ordinal()) * 16 + style.ordinal(), k -> farm(l, f, style).turned(turn));
+    }
+
+    /** The Earth one in another world's materials, with its greenery under cover. */
+    private static VoxelModel of(BuildingType t, int level, Style style) {
+        if (t == BuildingType.FARM) return farm(level, Field.RIPE, style);
+        VoxelModel v = of(t, level);
+        if (style.living()) return v;
+        v = v.recoloured(style.recolour(false));
+        if (t == BuildingType.HABITAT) gardenDome(v, 4.5, 20.5);
+        return v;
+    }
+
+    private static VoxelModel farm(int level, Field f, Style style) {
+        VoxelModel v = farm(level, f);
+        if (style.living()) return v;
+        v = v.recoloured(style.recolour(true));
+        hoops(v, 0, 18, 15, 14);
+        if (level < 2) hoops(v, 0, 0, 15, 18);
+        if (level < 3) hoops(v, 16, 18, 16, 14);
+        return v;
+    }
+
+    /** Ribs of a pressurised tunnel over open beds, far enough apart to see the crop. */
+    private static void hoops(VoxelModel v, int x, int z, int w, int d) {
+        double r = w / 2.0;
+        for (int k = 0; k < d; k++) for (int i = 0; i < w; i++) {
+            double u = (i + .5 - r) / r;
+            int y = 1 + (int) Math.round(8 * Math.sqrt(Math.max(0, 1 - u * u)));
+            boolean rib = k % 4 == 1;
+            if (rib || i == w / 2 || i == 0 || i == w - 1) v.set(x + i, y, z + k, rib ? 0xF4F6F7 : 0xB9DEE8);
+            if (rib && (i == 1 || i == w - 2)) v.box(x + i, 1, z + k, 1, y, 1, 0xF4F6F7);
+        }
+    }
+
+    /** A garden where nothing could live outside: green under a lattice of glass. */
+    private static void gardenDome(VoxelModel v, double cx, double cz) {
+        for (int i = 0; i < 9; i++) for (int k = 16; k < 24; k++) for (int j = 1; j < 6; j++) {
+            double r = Math.sqrt((i + .5 - cx) * (i + .5 - cx) + (k + .5 - cz) * (k + .5 - cz) + (j - 1) * (j - 1));
+            if (r <= 2.2) v.set(i, j, k, Mesh.hash(i, j, k) > .4 ? LEAF : SEDUM);
+            else if (r <= 3.6 && r > 2.7 && (i + j + k) % 2 == 0) v.set(i, j, k, 0xCFEFF6);
+        }
     }
 
     static VoxelModel of(BuildingType t, int level) {

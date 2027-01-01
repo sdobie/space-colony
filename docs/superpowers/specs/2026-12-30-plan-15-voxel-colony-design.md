@@ -1,7 +1,7 @@
 # Plans 15 to 18: The Colony Comes to Life
 
 **Date:** 2026-12-30
-**Status:** Approved (PR #57, merged 2026-12-30). Plans 15 (PR #58), 16 (PR #59) and 17 are implemented; Plan 18 follows.
+**Status:** Approved (PR #57, merged 2026-12-30). Plans 15 (PR #58), 16 (PR #59), 17 (PR #60) and 18 are implemented, which completes this design.
 **Predecessor:** Plan 14 (PR #56, save schema v9).
 **Origin:** Steve, 2026-12-30: the game isn't visually interesting enough, and what the player does isn't tied to much on screen. The game should open with building a sustainable colony at Earth Hub while researching towards a spaceport, before any colonization. The colony should fill the centre of the screen as a 3D voxel world like Timberborn's, with buildings placed in it as they are created.
 
@@ -66,6 +66,18 @@ Steve asked for the buildings to feel like modern architecture (2026-12-30). Eve
 
 - Each colony has a **56 × 56 tile map**, generated from the game seed and the colony's id, so it never needs saving. Land rises in half-tile steps, with broad terraces and cliffs.
 - **Earth Hub** has a river, a flat clearing, forest and ore-streaked cliffs.
+- **The other worlds** (Plan 18) have the same clearing and hills, and land of their own:
+
+| World | Land | Sky and weather |
+|---|---|---|
+| Mars | red mesas round a dry canyon | dusty pink, a dust devil |
+| Venus | basalt with a river of lava | thick yellow haze, sparks |
+| Mercury | grey craters | black, stars by day |
+| The belts | the top of an asteroid, with an edge | black, rocks drifting past |
+| Io | sulphur plains, lava lakes, a volcano | Jovian overhead, the volcano's plume |
+| Europa | cracked ice, ravines, ice spires | Jovian overhead, geysers |
+| Jovian | a platform above the clouds, gas vents for ore | clouds below, gas bags |
+
 - **The ground matters.** In Plan 15 a building's output still comes from the colony's surveyed yields. From Plan 16 it depends on where it stands:
 
 | Building | Must stand | Does better |

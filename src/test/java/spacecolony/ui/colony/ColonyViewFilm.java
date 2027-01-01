@@ -144,6 +144,38 @@ public final class ColonyViewFilm {
         time(v, "town, moving camera", true);
     }
 
+    /** The same young colony on each world but Earth: a still, and four seconds of the camera coming in. */
+    public static void shootWorlds(File dir) {
+        dir.mkdirs();
+        int n = 0;
+        for (String body : new String[] {"mars", "venus", "mercury", "belt-a", "io", "europa", "jovian"}) {
+            World w = spacecolony.sim.Worlds.established(77);
+            w.randomEventsEnabled = false;
+            w.chapter = Road.Chapter.OPEN;
+            var s = new spacecolony.sim.Site("site-far", "Far Hub", body, 0, 0, 100);
+            w.findBody(body).sites.add(s);
+            s.population = 200;
+            for (var r : spacecolony.sim.Resource.values()) s.stockpile.put(r, 180.0);
+            for (BuildingType t : new BuildingType[] {BuildingType.LANDING_PAD, BuildingType.HABITAT, BuildingType.MINE, BuildingType.POWER_PLANT, BuildingType.FARM,
+                BuildingType.REFINERY, BuildingType.HABITAT, BuildingType.RESEARCH_LAB, BuildingType.MINE, BuildingType.FACTORY}) spacecolony.sim.Placement.place(w, s, t);
+            s.buildings.get(6).level = 3;
+            w.ships.add(new spacecolony.sim.Ship("h", "Pioneer", spacecolony.sim.ShipClass.COLONIZER, s.id));
+            Engine e = new Engine(w);
+            e.setSelection(spacecolony.engine.Selection.site(s.id));
+            ColonyViewPanel v = new ColonyViewPanel(e);
+            e.setSpeed(Speed.X1);
+            for (int i = 0; i < 60; i++) v.draw(200, 130, .2);
+            for (int i = 0; i < 4 * FPS; i++, n++) {
+                double f = i / (4.0 * FPS), in = f * f * (3 - 2 * f);
+                v.setCamera(new Camera(29, 1, 27, Math.toRadians(24 + 20 * f), Math.toRadians(32 - 9 * in), 90 - 46 * in));
+                save(v.draw(1920, 1200, 1.0 / FPS), new File(dir, String.format("f%04d.png", n)), 960, 600);
+            }
+            v.setCamera(new Camera(29, 1, 28, Math.toRadians(38), Math.toRadians(27), 50));
+            save(v.draw(2800, 1800, 0), new File(dir, body + ".png"), 1400, 900);
+            time(v, body + ", still camera", false);
+        }
+    }
+
     private static void save(BufferedImage img, File to, int w, int h) {
         BufferedImage small = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = small.createGraphics();

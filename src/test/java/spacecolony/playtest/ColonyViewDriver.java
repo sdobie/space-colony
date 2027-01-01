@@ -25,8 +25,8 @@ import spacecolony.sim.Worlds;
 import spacecolony.world.WorldGenerator;
 
 /**
- * Screenshots of the road to space and the living town (Plans 15 to 17), the frames of two short films and a frame-time report, from the real game window.
- * Run via {@code ./gradlew colonyShot}, or {@code --args="DIR window|town|opening"} for one part of it; pictures land in build/playtest/colony.
+ * Screenshots of the road to space and the living town and other worlds (Plans 15 to 18), the frames of three short films and a frame-time report, from the real game window.
+ * Run via {@code ./gradlew colonyShot}, or {@code --args="DIR window|town|opening|worlds"} for one part of it; pictures land in build/playtest/colony.
  */
 public class ColonyViewDriver {
     private static final long SEED = 4242;
@@ -37,6 +37,7 @@ public class ColonyViewDriver {
         dir.mkdirs();
         String part = args.length > 1 ? args[1] : "all";
         if (part.equals("opening")) { ColonyViewFilm.shoot(new File(dir, "film"), SEED, ColonyViewDriver::order); System.exit(0); }
+        if (part.equals("worlds")) { SwingUtilities.invokeAndWait(() -> ColonyViewFilm.shootWorlds(new File(dir, "worlds"))); System.exit(0); }
         if (part.equals("town")) { SwingUtilities.invokeAndWait(ColonyViewDriver::town); System.exit(0); }
         World w = WorldGenerator.generate(SEED);
         w.randomEventsEnabled = false;
@@ -92,6 +93,7 @@ public class ColonyViewDriver {
         SwingUtilities.invokeAndWait(frame[0]::dispose);
         if (part.equals("window")) System.exit(0);
         SwingUtilities.invokeAndWait(ColonyViewDriver::town);
+        SwingUtilities.invokeAndWait(() -> ColonyViewFilm.shootWorlds(new File(dir, "worlds")));
         rngReset();
         ColonyViewFilm.shoot(new File(dir, "film"), SEED, ColonyViewDriver::order);
         System.exit(0);

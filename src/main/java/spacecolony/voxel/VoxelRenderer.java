@@ -230,13 +230,14 @@ public final class VoxelRenderer {
         final Light l = light;
         final int skyTop = l.skyTop(), skyLow = l.skyLow(), hr = (l.hazeColour() >> 16) & 255, hg = (l.hazeColour() >> 8) & 255, hb = l.hazeColour() & 255;
         final float dust = l.haze(), lamps = l.lamps(), power = l.power(), stars = l.stars();
+        final Light.Giant giant = l.giant();
         for (int y = y0; y < y1; y++) {
             float b = -(y + .5f - h / 2f) / focal, g = (float) y / h;
             int sky = Mesh.mix(skyTop, skyLow, g);
             float dx0 = fx + ux * b, dy = fy + uy * b, dz0 = fz + uz * b;
             for (int x = 0, i = y * w; x < w; x++, i++) {
                 float iz = depth[i];
-                if (iz <= 0) { out[i] = stars <= 0 ? sky : star(sky, stars, dx0 + rx * (x + .5f - w / 2f) / focal, dy, dz0 + rz * (x + .5f - w / 2f) / focal); continue; }
+                if (iz <= 0) { out[i] = stars <= 0 && giant == null ? sky : sky(sky, stars, giant, dx0 + rx * (x + .5f - w / 2f) / focal, dy, dz0 + rz * (x + .5f - w / 2f) / focal); continue; }
                 int c = col[i], dir = (c >> 24) & 7, mat = (c >> 27) & 7;
                 if (mat == Mesh.GLOW || mat == Mesh.GHOST) { out[i] = c & 0xffffff; continue; }
                 float a = (x + .5f - w / 2f) / focal, z = 1 / iz;
@@ -287,9 +288,24 @@ public final class VoxelRenderer {
 
     private static final int DARK_ROOM = 0x2C343C;
 
-    /** The sky in this direction, with a star in it here and there. */
-    private static int star(int sky, float stars, float x, float y, float z) {
-        float k = 620 / (float) Math.sqrt(x * x + y * y + z * z);
+    /** The sky in this direction, with a star in it here and there, or a planet. */
+    private static int sky(int sky, float stars, Light.Giant g, float x, float y, float z) {
+        float k = 1 / (float) Math.sqrt(x * x + y * y + z * z);
+        if (g != null) {
+            float near = (x * g.x() + y * g.y() + z * g.z()) * k;
+            if (near > g.cos()) {
+                // Bands by height, each a little wavy, and night on the side away from the sun.
+                float up = (y * k - g.y()) / g.sin(), side = (x * g.z() - z * g.x()) * k / g.sin();
+                double wave = Math.sin(up * 13 + Math.sin(side * 5 + up * 9) * .5) * .5 + .5;
+                int c = Mesh.mix(g.pale(), g.dark(), wave * .8);
+                float sx = (side - .35f) / .2f, sy = (up + .3f) / .11f;
+                if (sx * sx + sy * sy < 1) c = 0xB4532C;
+                double edge = Math.min(1, (near - g.cos()) / (1 - g.cos()) * 9), lit = Math.clamp(.75 - side * .55 + up * .2, .12, 1);
+                return Mesh.mix(sky, Mesh.shade(c, lit), edge);
+            }
+        }
+        if (stars <= 0) return sky;
+        k *= 620;
         double at = Mesh.hash((int) Math.floor(x * k), (int) Math.floor(y * k), (int) Math.floor(z * k));
         return at < .9988 ? sky : Mesh.mix(sky, 0xF4F6FF, stars * (at > .9995 ? 1 : .6));
     }

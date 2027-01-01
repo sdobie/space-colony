@@ -93,14 +93,14 @@ final class Meteors {
     }
 
     private static boolean open(ColonyMap land, boolean[][] taken, int x, int z) {
-        return ColonyMap.inside(x, z) && !taken[x][z] && !land.water(x, z);
+        return ColonyMap.inside(x, z) && !taken[x][z] && land.firm(x, z);
     }
 
     /** Where a meteor that hit no building came down: somewhere dry near town. */
     private static int[] miss(ColonySnapshot s, long day) {
         for (int i = 0; i < 40; i++) {
             int x = 14 + (int) (Mesh.hash((int) day, i, 1) * 30), z = 14 + (int) (Mesh.hash((int) day, i, 2) * 26);
-            if (!s.land().water(x, z) && s.at(x, z) == null && !ColonyMap.inSquare(x, z)) return new int[] {x, z};
+            if (s.land().firm(x, z) && s.at(x, z) == null && !ColonyMap.inSquare(x, z)) return new int[] {x, z};
         }
         return null;
     }
