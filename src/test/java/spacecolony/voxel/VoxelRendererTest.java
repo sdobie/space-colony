@@ -96,7 +96,7 @@ class VoxelRendererTest {
     }
 
     private static Light night(float lamps, float power) {
-        return new Light(.2f, .2f, .3f, .5f, .5f, .6f, 0x0B1430, 0x24365C, 0x503010, 0, lamps, power, 0);
+        return new Light(.2f, .2f, .3f, .5f, .5f, .6f, 0x0B1430, 0x24365C, 0x503010, 0, lamps, power, 0, null);
     }
 
     /** Pixels as bright as a lit window, where the whole view is one wall of {@code material}. */

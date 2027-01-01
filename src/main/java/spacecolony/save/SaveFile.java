@@ -301,7 +301,7 @@ public final class SaveFile {
         w.steadyDays = root.values().get("steadyDays") instanceof JsonValue.JsonNumber sd ? (int) sd.asLong() : 0;
 
         // Before v10 buildings had no positions, and a spaceport needs more room than the shipyard it was.
-        if (version < 11) for (Body b : w.bodies) for (Site s : b.sites) settle(w, s);
+        for (Body b : w.bodies) for (Site s : b.sites) if (version < 11 || uprooted(w, s)) settle(w, s);
 
         // Before v4 there were no surveys: every settled body counts as surveyed.
         w.surveyedBodies.clear();
@@ -356,11 +356,18 @@ public final class SaveFile {
         return w;
     }
 
+    private static boolean uprooted(World w, Site s) {
+        var land = Placement.land(w, s);
+        return s.buildings.stream().anyMatch(b -> b.isPlaced() && !Placement.holds(land, b));
+    }
+
     /**
-     * Finds a spot for every building with none. A town that grew over the ground a spaceport needs
+     * Finds a spot for every building with none, or whose ground is no longer level. A town that grew over the ground a spaceport needs
      * is laid out afresh, biggest first, rather than losing it.
      */
     private static void settle(World w, Site s) {
+        var land = Placement.land(w, s);
+        for (Building b : s.buildings) if (b.isPlaced() && !Placement.holds(land, b)) b.x = b.z = -1;
         Placement.placeAll(w, s);
         if (s.buildings.stream().allMatch(Building::isPlaced)) return;
         for (Building b : s.buildings) b.x = b.z = -1;

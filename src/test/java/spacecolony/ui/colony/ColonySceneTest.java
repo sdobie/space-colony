@@ -392,6 +392,43 @@ class ColonySceneTest {
         assertEquals(BuildingModels.Field.DRY, scene.field(farm.id));
     }
 
+    @Test void everyWorldDraws_withItsOwnBuildings() {
+        var skies = new java.util.HashSet<Integer>();
+        for (var spec : spacecolony.world.SystemLayout.BODIES) {
+            Site s = new Site("c", "C", spec.id(), 0, 0, 100);
+            s.population = 80;
+            for (BuildingType t : BuildingType.values()) Placement.place(w, s, t);
+            ColonyScene there = new ColonyScene();
+            there.show(ColonySnapshot.of(w, s, List.of()));
+            there.advance(0);
+            skies.add(there.light(0).skyTop());
+            assertTrue(there.still().stream().mapToInt(Mesh::faces).sum() > 20_000, spec.id());
+            for (double t = 0; t < 80; t += 3.7) assertTrue(there.moving(t).faces() < 20_000, spec.id());
+            for (Building b : s.buildings) {
+                int[] d = ColonyScene.door(b.type, b.x, b.z, b.turn);
+                assertTrue(there.isPath(d[0], d[1]), b.type + "'s door on " + spec.id());
+            }
+        }
+        assertEquals(8, skies.size());
+    }
+
+    @Test void nothingGrowsOutdoorsAwayFromEarth() {
+        for (Style s : Style.values()) {
+            int roof = s.recolour(false).applyAsInt(BuildingModels.SEDUM);
+            assertEquals(s == Style.EARTH, roof == BuildingModels.SEDUM, s.name());
+            assertEquals(BuildingModels.LEAF, s.recolour(true).applyAsInt(BuildingModels.LEAF), "crops stay green");
+            int lamp = BuildingModels.WHITE | spacecolony.voxel.VoxelModel.LAMP;
+            assertEquals(spacecolony.voxel.VoxelModel.LAMP, s.recolour(false).applyAsInt(lamp) & ~0xffffff, "windows keep their light");
+        }
+    }
+
+    @Test void starsShowByDayOnlyWithoutAir() {
+        assertTrue(Daylight.at(0, Look.of("io"), 0, false, 1).stars() > 0);
+        assertNotNull(Daylight.at(0, Look.of("io"), 0, false, 1).giant());
+        assertEquals(0, Daylight.at(0, Look.of("earth"), 0, false, 1).stars());
+        assertEquals(0, Daylight.at(0, Look.of("mars"), 0, false, 1).stars());
+    }
+
     @Test void watchingChangesNothingInTheGame() {
         World alone = Worlds.established(9), watched = Worlds.established(9);
         Simulator a = new Simulator(), b = new Simulator();

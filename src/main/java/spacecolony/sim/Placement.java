@@ -49,12 +49,23 @@ public final class Placement {
         for (int i = x; i < x + f.w(); i++) for (int k = z; k < z + f.d(); k++) {
             if (t == BuildingType.WATER_PUMP && atFront(f, x, z, turn, i, k)) continue;
             if (land.water(i, k)) return "Too wet to build on";
+            if (land.lava(i, k)) return "That's molten rock";
+            if (land.gone(i, k)) return "There's nothing there to build on";
             if (level < 0) level = land.height(i, k);
             else if (land.height(i, k) != level) return "The ground isn't level";
         }
         if (t == BuildingType.MINE && !land.oreWithin(x, z, f.w(), f.d(), MINE_REACH))
-            return "A mine needs ore within " + MINE_REACH + " tiles";
+            return "A mine needs " + (land.seam().equals("ore") ? "ore" : "a " + land.seam()) + " within " + MINE_REACH + " tiles";
         return null;
+    }
+
+    /** Whether a standing building's ground is still firm and level: the land of its world may have been remade since (Plan 18). */
+    public static boolean holds(ColonyMap land, Building b) {
+        Footprint f = Footprint.of(b.type, b.turn);
+        if (!ColonyMap.inside(b.x, b.z) || !ColonyMap.inside(b.x + f.w() - 1, b.z + f.d() - 1)) return false;
+        for (int i = b.x; i < b.x + f.w(); i++) for (int k = b.z; k < b.z + f.d(); k++)
+            if (land.lava(i, k) || land.gone(i, k) || !land.living() && land.height(i, k) != land.height(b.x, b.z)) return false;
+        return true;
     }
 
     /** Whether tile (i, k) is in the front row, the door's side, of a plot turned {@code turn}. */
@@ -101,7 +112,7 @@ public final class Placement {
         String change = String.format("%+.0f%%", (g - 1) * 100);
         Footprint f = Footprint.of(t, turn);
         return switch (t) {
-            case MINE -> land.oreCount(x, z, f.w(), f.d(), MINE_REACH) + " ore tiles in reach: " + change;
+            case MINE -> land.oreCount(x, z, f.w(), f.d(), MINE_REACH) + " " + land.seam() + " tiles in reach: " + change;
             case FARM -> g > 1 ? "By the water: " + change + " food" : "Farms near water grow more";
             default -> null;
         };

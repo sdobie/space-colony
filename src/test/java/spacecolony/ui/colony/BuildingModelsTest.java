@@ -15,7 +15,7 @@ class BuildingModelsTest {
     void fillsItsFootprintAndNoMore_atEveryLevelAndTurn(BuildingType t) {
         for (int level = 1; level <= 5; level++) for (int turn = 0; turn < 4; turn++) {
             Footprint f = Footprint.of(t, turn);
-            VoxelModel v = BuildingModels.get(t, level, turn, false);
+            VoxelModel v = BuildingModels.get(t, level, turn, false, Style.EARTH);
             assertEquals(f.w() * VoxelModel.PER_TILE, v.w);
             assertEquals(f.d() * VoxelModel.PER_TILE, v.d);
             for (int x = 0; x < v.w; x++) for (int z = 0; z < v.d; z++) assertTrue(t == BuildingType.WATER_PUMP || v.solid(x, 0, z), "bare ground at " + x + "," + z);
@@ -38,7 +38,7 @@ class BuildingModelsTest {
 
     @ParameterizedTest @EnumSource(BuildingType.class)
     void aDamagedOneLooksDamaged(BuildingType t) {
-        Mesh whole = BuildingModels.get(t, 2, 0, false).mesh(), hit = BuildingModels.get(t, 2, 0, true).mesh();
+        Mesh whole = BuildingModels.get(t, 2, 0, false, Style.EARTH).mesh(), hit = BuildingModels.get(t, 2, 0, true, Style.EARTH).mesh();
         assertTrue(brightness(hit) < brightness(whole) * .85);
     }
 

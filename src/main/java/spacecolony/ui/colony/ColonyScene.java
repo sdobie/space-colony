@@ -43,7 +43,7 @@ final class ColonyScene {
     /** Tiles with something on them, a path or water, and the depot's bays. */
     private boolean[][] built = new boolean[N][N];
     private final boolean[][] bays = new boolean[N][N];
-    private LandMesh.Look look;
+    private Look look;
     private final Map<Integer, Shown> shown = new HashMap<>();
     private Mesh ground, plants, paving, depot, craters;
     private boolean[][] path = new boolean[N][N];
@@ -56,7 +56,7 @@ final class ColonyScene {
     /** How the fields are getting on, how dark it is, and the air and power on show, which change gently. */
     private double season, night, dust, power = 1;
 
-    LandMesh.Look look() { return look; }
+    Look look() { return look; }
 
     /** Takes in the latest state of the colony. */
     void show(ColonySnapshot told) {
@@ -66,11 +66,12 @@ final class ColonyScene {
         ColonySnapshot s = beforeImpact(told);
         boolean newLand = elsewhere;
         if (newLand) {
-            look = LandMesh.Look.of(s.bodyId());
+            look = Look.of(s.bodyId());
             ground = LandMesh.ground(s.land(), look);
+            ground.add(LandMesh.floats(s.land()), 0, 0, 0);
             depot = new Mesh();
             float y = s.land().y(DEPOT, DEPOT);
-            depot.add(BuildingModels.depot().mesh(), DEPOT, y, DEPOT);
+            depot.add(BuildingModels.depot().recoloured(look.style().recolour(false)).mesh(), DEPOT, y, DEPOT);
             Stores.bays(depot, ColonyMap.SQUARE, y + .02f, BAY_ROW);
             shown.clear();
             people.clear();
@@ -113,7 +114,7 @@ final class ColonyScene {
             s.planned(), s.population(), s.day(), s.town(), s.ships(), s.left(), s.strikes());
     }
 
-    private static VoxelModel model(Standing b) { return BuildingModels.get(b.type(), b.level(), b.turn(), b.damaged()); }
+    private VoxelModel model(Standing b) { return BuildingModels.get(b.type(), b.level(), b.turn(), b.damaged(), look.style()); }
 
     private BuildingModels.Field field(Standing b) {
         if (b.type() != BuildingType.FARM || b.damaged()) return null;
@@ -122,7 +123,7 @@ final class ColonyScene {
         return BuildingModels.Field.values()[(int) ((season / SEASON + 3 + b.id() % 3 * 2) % 6)];
     }
 
-    private static int target(Standing b) {
+    private int target(Standing b) {
         int top = model(b).top();
         return b.level() >= 1 ? top : Math.max(1, (int) Math.round(top * b.progress()));
     }
@@ -165,7 +166,7 @@ final class ColonyScene {
 
     private Mesh build(Shown s) {
         Standing b = s.b;
-        VoxelModel v = s.field == null || b.damaged() ? model(b) : BuildingModels.farm(b.level(), b.turn(), s.field);
+        VoxelModel v = s.field == null || b.damaged() ? model(b) : BuildingModels.farm(b.level(), b.turn(), s.field, look.style());
         Mesh m = new Mesh();
         float y = floor(now, b);
         m.add(v.mesh(s.layers), b.x(), y + .001f, b.z());
@@ -176,7 +177,7 @@ final class ColonyScene {
         // A spaceport's next stage rises among the ones that stand.
         boolean stage = b.type() == BuildingType.SPACEPORT && b.underConstruction() && b.level() >= 1 && b.level() < Construction.MAX_LEVEL;
         if (stage) {
-            VoxelModel next = BuildingModels.get(b.type(), b.level() + 1, b.turn(), false);
+            VoxelModel next = BuildingModels.get(b.type(), b.level() + 1, b.turn(), false, look.style());
             m.add(next.mesh((int) Math.round(next.top() * b.progress())), b.x(), y, b.z());
         }
         if (!stage && (b.underConstruction() || s.layers < v.top())) {
@@ -245,7 +246,7 @@ final class ColonyScene {
 
     private void link(ColonyMap land, boolean[][] taken, Standing b) {
         int[] start = door(b.type(), b.x(), b.z(), b.turn());
-        if (!ColonyMap.inside(start[0], start[1]) || taken[start[0]][start[1]] || land.water(start[0], start[1])) return;
+        if (!ColonyMap.inside(start[0], start[1]) || taken[start[0]][start[1]] || !land.firm(start[0], start[1])) return;
         int[][] from = new int[N][N]; // 0 unseen, -1 the start, else 1 + the tile we came from
         ArrayDeque<int[]> q = new ArrayDeque<>();
         q.add(start);
@@ -263,7 +264,7 @@ final class ColonyScene {
             }
             for (int[] s : STEPS) {
                 int x = c[0] + s[0], z = c[1] + s[1];
-                if (!ColonyMap.inside(x, z) || from[x][z] != 0 || taken[x][z] || land.water(x, z)) continue;
+                if (!ColonyMap.inside(x, z) || from[x][z] != 0 || taken[x][z] || !land.firm(x, z)) continue;
                 if (Math.abs(land.height(x, z) - land.height(c[0], c[1])) > 1) continue;
                 from[x][z] = c[0] * N + c[1] + 1;
                 q.add(new int[] {x, z});
@@ -282,6 +283,7 @@ final class ColonyScene {
         Mesh m = new Mesh();
         if (now == null) return m;
         m.add(stores.mesh(), 0, 0, 0);
+        Weather.draw(m, now.land(), look, time);
         people.draw(m, now.land(), time, night);
         for (Shown s : shown.values()) {
             Standing b = s.b;
@@ -307,7 +309,7 @@ final class ColonyScene {
         }
         flights.draw(m);
         meteors.draw(m);
-        for (Planned p : now.planned()) m.add(BuildingModels.get(p.type(), 1, p.turn(), false).mesh().ghost(0x8FD0FF, .55), p.x(), Placement.floor(now.land(), p.type(), p.x(), p.z(), p.turn()) + .02f, p.z());
+        for (Planned p : now.planned()) m.add(BuildingModels.get(p.type(), 1, p.turn(), false, look.style()).mesh().ghost(0x8FD0FF, .55), p.x(), Placement.floor(now.land(), p.type(), p.x(), p.z(), p.turn()) + .02f, p.z());
         return m;
     }
 
@@ -353,7 +355,7 @@ final class ColonyScene {
         int tint = fits ? 0x6CFF8A : 0xFF5A48;
         Footprint f = Footprint.of(t, turn);
         float y = Placement.floor(land, t, x, z, turn);
-        into.add(BuildingModels.get(t, 1, turn, false).mesh().ghost(tint, .45), x, y + .02f, z);
+        into.add(BuildingModels.get(t, 1, turn, false, look.style()).mesh().ghost(tint, .45), x, y + .02f, z);
         for (int i = x; i < x + f.w(); i++) for (int k = z; k < z + f.d(); k++)
             if (ColonyMap.inside(i, k)) into.face(Mesh.PY, i + .04f, Math.max(land.water(i, k) ? ColonyMap.WATER_Y : 0, land.y(i, k)) + .03f,
                 k + .04f, .92f, .92f, tint, Mesh.GLOW);

@@ -48,6 +48,13 @@ public final class VoxelModel {
     private boolean in(int x, int y, int z) { return x >= 0 && y >= 0 && z >= 0 && x < w && y < h && z < d; }
     private int idx(int x, int y, int z) { return (y * d + z) * w + x; }
 
+    /** A copy with every colour, flags and all, put through {@code f}. */
+    public VoxelModel recoloured(java.util.function.IntUnaryOperator f) {
+        VoxelModel b = new VoxelModel(w, h, d);
+        for (int i = 0; i < v.length; i++) if (v[i] != 0) b.v[i] = 0x80000000 | f.applyAsInt(v[i] & 0x7fffffff);
+        return b;
+    }
+
     /** Turned {@code q} quarter turns about the vertical axis. */
     public VoxelModel turned(int q) {
         VoxelModel a = this;
